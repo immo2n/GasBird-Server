@@ -1,20 +1,21 @@
 # GasBird IoT Server
 
-A Bun.js server for receiving and storing IoT device data in Supabase.
+A Next.js application for receiving and storing IoT device data in Supabase with a beautiful dashboard.
 
 ## Features
 
-- 🚀 Fast Bun.js server
-- 📡 REST API endpoint for IoT data collection
-- 💾 Raw JSON storage in Supabase with timestamps
-- 🔍 Health check endpoint
-- 🌐 CORS enabled
-- 📊 Additional metadata tracking (IP, user agent, timestamps)
-- 🔐 Secure authentication with JWT tokens
-- 📱 Beautiful Bootstrap dashboard
-- 📈 Real-time data visualization
-- 🔄 Auto-refresh and manual refresh capabilities
-- ⏰ 30-day login sessions
+- 🚀 **Next.js Framework**: Fast, modern React-based server
+- 📡 **REST API**: Endpoint for IoT data collection
+- 💾 **Supabase Integration**: Raw JSON storage with timestamps
+- 🔍 **Health Check**: API endpoint for monitoring
+- 🌐 **CORS Enabled**: Ready for cross-origin requests
+- 📊 **Metadata Tracking**: IP, user agent, timestamps
+- 🔐 **Secure Auth**: JWT tokens with HTTP-only cookies
+- 📱 **Bootstrap Dashboard**: Beautiful, responsive UI
+- 📈 **Real-time Data**: Live dashboard with auto-refresh
+- 🔄 **Manual Refresh**: On-demand data updates
+- ⏰ **30-day Sessions**: Long-lasting login sessions
+- 🚀 **Vercel Ready**: Optimized for Vercel deployment
 
 ## Setup
 
@@ -52,13 +53,21 @@ supabase db reset
 ### 3. Install Dependencies
 
 ```bash
-bun install
+npm install
+# or
+yarn install
+# or
+pnpm install
 ```
 
-### 4. Run the Server
+### 4. Run the Development Server
 
 ```bash
-bun run index.js
+npm run dev
+# or
+yarn dev
+# or
+pnpm dev
 ```
 
 The server will start on `http://localhost:3000`
@@ -197,7 +206,7 @@ Returns the latest IoT data for dashboard display
 Run the test script to verify the API:
 
 ```bash
-bun run test-api.js
+node test-api.js
 ```
 
 ## Usage
@@ -228,50 +237,81 @@ With JSON payload containing your sensor data.
 ## File Structure
 
 ```
-├── index.js                     # Main server entry
-├── src/
-│   ├── config/
-│   │   └── database.js         # Supabase configuration
-│   ├── routes/
-│   │   ├── index.js            # Route handler
-│   │   ├── health.js           # Health endpoint
-│   │   ├── iot-data.js         # IoT data endpoint
-│   │   ├── auth.js             # Authentication routes
-│   │   └── dashboard.js        # Dashboard routes
-│   ├── templates/
-│   │   ├── login.html          # Login page
-│   │   └── dashboard.html      # Dashboard page
-│   └── utils/
-│       └── auth.js             # Authentication utilities
-├── setup-supabase-table.sql    # Database setup
-├── test-api.js                 # API testing script
-└── .env.example                # Environment template
+├── pages/                       # Next.js pages
+│   ├── api/                     # API routes
+│   │   ├── auth/
+│   │   │   ├── login.js         # Login API
+│   │   │   └── logout.js        # Logout API
+│   │   ├── dashboard/
+│   │   │   └── latest.js        # Dashboard data API
+│   │   ├── health.js            # Health check API
+│   │   └── iot-data.js          # IoT data collection API
+│   ├── index.js                 # Dashboard page
+│   ├── login.js                 # Login page
+│   └── _document.js             # Custom HTML document
+├── lib/                         # Utilities
+│   ├── auth.js                  # Authentication utilities
+│   └── supabase.js              # Supabase client
+├── next.config.js               # Next.js configuration
+├── vercel.json                  # Vercel deployment config
+├── setup-supabase-table.sql     # Database setup
+├── test-api.js                  # API testing script
+└── .env.example                 # Environment template
 ```
 
-## Production Deployment
+## Deployment
 
-- Set up proper environment variables
-- Use strong passwords and JWT secrets
-- Configure Supabase Row Level Security (RLS) policies
-- Use HTTPS in production
-- Consider rate limiting for production use
-- Monitor logs and errors
-- Set up proper backup strategies
+### Vercel Deployment (Recommended)
+
+1. **Push to GitHub**:
+   ```bash
+   git init
+   git add .
+   git commit -m "Initial commit"
+   git remote add origin your-repo-url
+   git push -u origin main
+   ```
+
+2. **Deploy to Vercel**:
+   - Connect your GitHub repository to Vercel
+   - Add environment variables in Vercel dashboard
+   - Deploy automatically with every push
+
+3. **Environment Variables** (Set in Vercel dashboard):
+   ```
+   SUPABASE_URL=your_supabase_project_url
+   SUPABASE_ANON_KEY=your_supabase_anon_key
+   ADMIN_USERNAME=admin
+   ADMIN_PASSWORD=your_secure_password
+   JWT_SECRET=your_jwt_secret_key_here
+   ```
+
+### Production Checklist
+
+- ✅ Set up proper environment variables
+- ✅ Use strong passwords and JWT secrets
+- ✅ Configure Supabase Row Level Security (RLS) policies
+- ✅ HTTPS automatically handled by Vercel
+- ✅ Consider rate limiting for production use
+- ✅ Monitor logs through Vercel dashboard
+- ✅ Set up proper backup strategies
+
+### Build Commands
+
+```bash
+# Development
+npm run dev
+
+# Production build
+npm run build
+
+# Start production server
+npm run start
+
+# Lint code
+npm run lint
+```
 
 ## License
 
-Private project# gasbird-server
-
-To install dependencies:
-
-```bash
-bun install
-```
-
-To run:
-
-```bash
-bun run index.ts
-```
-
-This project was created using `bun init` in bun v1.3.10. [Bun](https://bun.com) is a fast all-in-one JavaScript runtime.
+Private project

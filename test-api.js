@@ -1,5 +1,5 @@
 // Test script for the IoT API endpoint
-// Run with: bun run test-api.js
+// Run with: node test-api.js
 
 const SERVER_URL = "http://localhost:3000";
 
