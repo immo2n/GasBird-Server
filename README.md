@@ -10,6 +10,11 @@ A Bun.js server for receiving and storing IoT device data in Supabase.
 - 🔍 Health check endpoint
 - 🌐 CORS enabled
 - 📊 Additional metadata tracking (IP, user agent, timestamps)
+- 🔐 Secure authentication with JWT tokens
+- 📱 Beautiful Bootstrap dashboard
+- 📈 Real-time data visualization
+- 🔄 Auto-refresh and manual refresh capabilities
+- ⏰ 30-day login sessions
 
 ## Setup
 
@@ -26,6 +31,9 @@ Update the values:
 SUPABASE_URL=your_supabase_project_url
 SUPABASE_ANON_KEY=your_supabase_anon_key
 PORT=3000
+ADMIN_USERNAME=admin
+ADMIN_PASSWORD=your_secure_password
+JWT_SECRET=your_jwt_secret_key_here
 ```
 
 ### 2. Supabase Table Setup
@@ -57,7 +65,9 @@ The server will start on `http://localhost:3000`
 
 ## API Endpoints
 
-### Health Check
+### Public Endpoints
+
+#### Health Check
 ```
 GET /health
 ```
@@ -70,7 +80,7 @@ Response:
 }
 ```
 
-### IoT Data Collection
+#### IoT Data Collection
 ```
 POST /api/iot-data
 Content-Type: application/json
@@ -114,6 +124,74 @@ Response (error):
 }
 ```
 
+### Authentication Endpoints
+
+#### Login Page
+```
+GET /auth/login
+```
+Returns the login form
+
+#### Login API
+```
+POST /auth/login
+Content-Type: application/json
+```
+
+Request:
+```json
+{
+  "username": "admin",
+  "password": "your_password"
+}
+```
+
+Response:
+```json
+{
+  "success": true,
+  "message": "Login successful"
+}
+```
+
+#### Logout
+```
+GET /auth/logout
+```
+Clears session and redirects to login
+
+### Protected Endpoints (Require Authentication)
+
+#### Dashboard
+```
+GET /
+```
+Returns the main dashboard (redirects to login if not authenticated)
+
+#### Latest Data API
+```
+GET /api/dashboard/latest
+```
+Returns the latest IoT data for dashboard display
+
+## Dashboard Features
+
+- 📊 **Real-time Status**: Server status and connection info
+- ⏰ **Last Update Time**: When the latest data was received
+- 📈 **Total Records**: Count of all stored IoT data
+- 🔄 **Auto Refresh**: Data updates every 30 seconds
+- 📱 **Responsive Design**: Works on desktop and mobile
+- 🎨 **Bootstrap UI**: Clean, professional interface
+- 📋 **JSON Display**: Formatted view of the latest device data
+
+## Authentication
+
+- Username/password authentication from environment variables
+- JWT tokens for session management
+- 30-day login sessions
+- Secure HTTP-only cookies
+- Protected routes with automatic redirects
+
 ## Testing
 
 Run the test script to verify the API:
@@ -121,6 +199,13 @@ Run the test script to verify the API:
 ```bash
 bun run test-api.js
 ```
+
+## Usage
+
+1. **Access Dashboard**: Navigate to `http://localhost:3000`
+2. **Login**: Use the credentials from your `.env` file
+3. **View Data**: See real-time IoT data on the dashboard
+4. **IoT Integration**: Devices send data to `/api/iot-data`
 
 ## Data Storage
 
@@ -140,13 +225,38 @@ http://your-server-url/api/iot-data
 
 With JSON payload containing your sensor data.
 
+## File Structure
+
+```
+├── index.js                     # Main server entry
+├── src/
+│   ├── config/
+│   │   └── database.js         # Supabase configuration
+│   ├── routes/
+│   │   ├── index.js            # Route handler
+│   │   ├── health.js           # Health endpoint
+│   │   ├── iot-data.js         # IoT data endpoint
+│   │   ├── auth.js             # Authentication routes
+│   │   └── dashboard.js        # Dashboard routes
+│   ├── templates/
+│   │   ├── login.html          # Login page
+│   │   └── dashboard.html      # Dashboard page
+│   └── utils/
+│       └── auth.js             # Authentication utilities
+├── setup-supabase-table.sql    # Database setup
+├── test-api.js                 # API testing script
+└── .env.example                # Environment template
+```
+
 ## Production Deployment
 
 - Set up proper environment variables
+- Use strong passwords and JWT secrets
 - Configure Supabase Row Level Security (RLS) policies
 - Use HTTPS in production
 - Consider rate limiting for production use
 - Monitor logs and errors
+- Set up proper backup strategies
 
 ## License
 
