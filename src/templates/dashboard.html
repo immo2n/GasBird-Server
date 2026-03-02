@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GasBird Server - Dashboard</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css" rel="stylesheet">
+    <style>
+        .navbar-brand {
+            font-weight: bold;
+        }
+        .status-card {
+            border-left: 4px solid #28a745;
+        }
+        .data-card {
+            transition: transform 0.2s;
+        }
+        .data-card:hover {
+            transform: translateY(-5px);
+        }
+        .json-display {
+            background-color: #f8f9fa;
+            border-radius: 8px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.9em;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        .refresh-button {
+            animation: spin 2s linear infinite;
+        }
+        .refresh-button.stopped {
+            animation: none;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="/">
+                <i class="bi bi-cloud-fog2"></i>
+                GasBird Server
+            </a>
+            <div class="navbar-nav ms-auto">
+                <span class="navbar-text me-3">
+                    <i class="bi bi-person-circle"></i>
+                    Welcome, {{username}}
+                </span>
+                <a class="nav-link" href="/auth/logout">
+                    <i class="bi bi-box-arrow-right"></i>
+                    Logout
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container-fluid mt-4">
+        <div class="row">
+            <!-- Status Cards -->
+            <div class="col-md-3 mb-4">
+                <div class="card status-card h-100">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between">
+                            <div>
+                                <h6 class="card-title text-muted">Server Status</h6>
+                                <h4 class="text-success mb-0">
+                                    <i class="bi bi-check-circle-fill"></i>
+                                    Online
+                                </h4>
+                            </div>
+                            <div class="align-self-center">
+                                <i class="bi bi-server text-success" style="font-size: 2rem;"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-3 mb-4">
+                <div class="card h-100">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between">
+                            <div>
+                                <h6 class="card-title text-muted">Last Update</h6>
+                                <h6 class="mb-0" id="lastUpdate">
+                                    <i class="bi bi-clock"></i>
+                                    Loading...
+                                </h6>
+                            </div>
+                            <div class="align-self-center">
+                                <i class="bi bi-clock-history text-info" style="font-size: 2rem;"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-3 mb-4">
+                <div class="card h-100">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between">
+                            <div>
+                                <h6 class="card-title text-muted">Total Records</h6>
+                                <h4 class="mb-0" id="totalRecords">
+                                    <i class="bi bi-database"></i>
+                                    --
+                                </h4>
+                            </div>
+                            <div class="align-self-center">
+                                <i class="bi bi-bar-chart text-primary" style="font-size: 2rem;"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-3 mb-4">
+                <div class="card h-100">
+                    <div class="card-body text-center">
+                        <button class="btn btn-outline-primary" onclick="refreshData()">
+                            <i class="bi bi-arrow-clockwise" id="refreshIcon"></i>
+                            Refresh Data
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Latest Data -->
+        <div class="row">
+            <div class="col-12">
+                <div class="card data-card">
+                    <div class="card-header">
+                        <h5 class="mb-0">
+                            <i class="bi bi-activity"></i>
+                            Latest Received Data
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <div id="loadingSpinner" class="text-center py-5">
+                            <div class="spinner-border text-primary" role="status">
+                                <span class="visually-hidden">Loading...</span>
+                            </div>
+                            <p class="mt-2">Loading latest data...</p>
+                        </div>
+                        
+                        <div id="noDataMessage" class="text-center py-5 d-none">
+                            <i class="bi bi-inbox text-muted" style="font-size: 3rem;"></i>
+                            <h5 class="text-muted mt-3">No Data Received Yet</h5>
+                            <p class="text-muted">Waiting for IoT devices to send data...</p>
+                        </div>
+                        
+                        <div id="dataContent" class="d-none">
+                            <div class="row mb-3">
+                                <div class="col-md-6">
+                                    <small class="text-muted">
+                                        <i class="bi bi-calendar"></i>
+                                        Received: <span id="receivedTime">--</span>
+                                    </small>
+                                </div>
+                                <div class="col-md-6 text-end">
+                                    <small class="text-muted">
+                                        <i class="bi bi-geo-alt"></i>
+                                        IP: <span id="clientIP">--</span>
+                                    </small>
+                                </div>
+                            </div>
+                            
+                            <div class="json-display p-3">
+                                <pre id="jsonData" class="mb-0"></pre>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        let refreshInterval;
+
+        async function loadLatestData() {
+            try {
+                const response = await fetch('/api/dashboard/latest');
+                const result = await response.json();
+
+                const loadingSpinner = document.getElementById('loadingSpinner');
+                const noDataMessage = document.getElementById('noDataMessage');
+                const dataContent = document.getElementById('dataContent');
+
+                loadingSpinner.classList.add('d-none');
+
+                if (result.success && result.data) {
+                    // Show data
+                    noDataMessage.classList.add('d-none');
+                    dataContent.classList.remove('d-none');
+
+                    // Update content
+                    document.getElementById('receivedTime').textContent = 
+                        new Date(result.data.received_at).toLocaleString();
+                    document.getElementById('clientIP').textContent = result.data.client_ip;
+                    document.getElementById('jsonData').textContent = 
+                        JSON.stringify(result.data.device_data, null, 2);
+                    
+                    // Update stats
+                    document.getElementById('lastUpdate').innerHTML = 
+                        '<i class="bi bi-clock"></i> ' + new Date(result.data.received_at).toLocaleString();
+                } else {
+                    // No data
+                    noDataMessage.classList.remove('d-none');
+                    dataContent.classList.add('d-none');
+                    
+                    document.getElementById('lastUpdate').innerHTML = 
+                        '<i class="bi bi-clock"></i> No data';
+                }
+
+                // Update total records
+                if (result.totalRecords !== undefined) {
+                    document.getElementById('totalRecords').innerHTML = 
+                        '<i class="bi bi-database"></i> ' + result.totalRecords.toLocaleString();
+                }
+
+            } catch (error) {
+                console.error('Error loading data:', error);
+                document.getElementById('loadingSpinner').classList.add('d-none');
+                document.getElementById('noDataMessage').classList.remove('d-none');
+            }
+        }
+
+        function refreshData() {
+            const refreshIcon = document.getElementById('refreshIcon');
+            refreshIcon.classList.remove('stopped');
+            refreshIcon.classList.add('refresh-button');
+
+            loadLatestData().finally(() => {
+                setTimeout(() => {
+                    refreshIcon.classList.remove('refresh-button');
+                    refreshIcon.classList.add('stopped');
+                }, 1000);
+            });
+        }
+
+        // Load data on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            loadLatestData();
+            
+            // Auto-refresh every 30 seconds
+            refreshInterval = setInterval(loadLatestData, 30000);
+        });
+
+        // Cleanup on page unload
+        window.addEventListener('beforeunload', function() {
+            if (refreshInterval) {
+                clearInterval(refreshInterval);
+            }
+        });
+    </script>
+</body>
+</html>
