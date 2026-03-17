@@ -14,41 +14,40 @@ export default async function handler(req, res) {
   }
 
   try {
-    const deviceId =
-      typeof req.query.deviceId === 'string'
-        ? req.query.deviceId.trim()
-        : '';
+    const deviceId = typeof req.query.deviceId === 'string' ? req.query.deviceId.trim() : '';
 
     let latestQuery = supabase
       .from('gasbird_data')
-      .select('id, device_id, gas_level, received_at')
+      .select('*')
       .order('received_at', { ascending: false })
       .limit(1);
+
+    if (deviceId) {
+      latestQuery = latestQuery.eq('device_id', deviceId);
+    }
+
+    const { data: latestData, error: latestError } = await latestQuery;
+
+    if (latestError) {
+      console.error('Error fetching latest data:', latestError);
+      return res.status(500).json({
+        success: false,
+        error: 'Database error'
+      });
+    }
 
     let countQuery = supabase
       .from('gasbird_data')
       .select('*', { count: 'exact', head: true });
 
     if (deviceId) {
-      latestQuery = latestQuery.eq('device_id', deviceId);
       countQuery = countQuery.eq('device_id', deviceId);
     }
 
-    const [{ data: latestData, error: latestError }, { count, error: countError }] =
-      await Promise.all([latestQuery, countQuery]);
-
-    if (latestError) {
-      return res.status(500).json({
-        success: false,
-        error: 'Database error'
-      });
-    }
+    const { count, error: countError } = await countQuery;
 
     if (countError) {
-      return res.status(500).json({
-        success: false,
-        error: 'Database error'
-      });
+      console.error('Error fetching count:', countError);
     }
 
     return res.status(200).json({
@@ -58,6 +57,7 @@ export default async function handler(req, res) {
       deviceId: deviceId || null
     });
   } catch (error) {
+    console.error('Error in getLatestData:', error);
     return res.status(500).json({
       success: false,
       error: 'Server error'

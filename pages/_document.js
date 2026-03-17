@@ -7,7 +7,7 @@ export default function Document() {
         <link rel="icon" href="/img/icon.png" />
         <link rel="apple-touch-icon" href="/img/icon.png" />
         <link rel="manifest" href="/manifest.webmanifest" />
-        <meta name="theme-color" content="#070a12" />
+        <meta name="theme-color" content="#273583" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
       </Head>

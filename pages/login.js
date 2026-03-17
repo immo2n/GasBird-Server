@@ -142,7 +142,7 @@ export default function Login() {
             {error && (
               <div className="alert alert-danger d-flex align-items-start gap-2 mb-3" role="alert">
                 <i className="bi bi-exclamation-triangle-fill mt-1"></i>
-                <div>{error}</div>
+                <div className="mt-1">{error}</div>
               </div>
             )}
 

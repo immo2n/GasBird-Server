@@ -296,13 +296,6 @@ export default function Dashboard({ user, isAuth }) {
                 >
                   Clear old records
                 </button>
-                <button
-                  className={`btn btn-primary w-100 ${styles.modernPrimary}`}
-                  type="button"
-                  onClick={() => setInfoOpen(false)}
-                >
-                  Done
-                </button>
               </div>
             }
           >
