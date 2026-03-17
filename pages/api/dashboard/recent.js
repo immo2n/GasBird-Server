@@ -5,6 +5,8 @@ function clamp(n, min, max) {
   return Math.min(max, Math.max(min, n));
 }
 
+const GAS_MAX = 3900;
+
 export default async function handler(req, res) {
   if (req.method !== 'GET') {
     return res.status(405).json({ error: 'Method not allowed' });
@@ -57,7 +59,7 @@ export default async function handler(req, res) {
         const raw = row?.device_data?.sensors?.gasLevel;
         const gasLevel = Number(raw);
         const v = Number.isFinite(gasLevel) ? gasLevel : 0;
-        return { t: ts, v: clamp(Math.round(v), 0, 4096) };
+        return { t: ts, v: clamp(Math.round(v), 0, GAS_MAX) };
       })
       .filter(Boolean);
 

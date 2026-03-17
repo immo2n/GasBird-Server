@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/router';
 import Head from 'next/head';
-import Image from 'next/image';
 import { isAuthenticated } from '../lib/auth';
 
 const STORAGE_KEYS = {
@@ -122,7 +121,7 @@ export default function Login() {
         <div className="loginShell">
           <header className="loginHeader">
             <div className="brandMark" aria-hidden="true">
-              <Image src="/img/logo.png" alt="" width={26} height={26} className="brandLogo" priority />
+              <i className="bi bi-featherbi-featherbi-fuel-pump-fill"></i>
             </div>
             <div className="brandText">
               <div className="brandName">GasBird Dashboard</div>
@@ -312,17 +311,13 @@ export default function Login() {
           border-radius: 14px;
           display: grid;
           place-items: center;
-          color: white;
-          background: linear-gradient(135deg, rgba(99, 102, 241, 0.95), rgba(34, 211, 238, 0.8));
-          box-shadow: 0 14px 40px rgba(79, 70, 229, 0.25);
+          background: rgba(255, 255, 255, 0.06);
           border: 1px solid rgba(255, 255, 255, 0.14);
+          box-shadow: 0 14px 40px rgba(0, 0, 0, 0.35);
         }
 
-        .brandLogo {
-          width: 26px;
-          height: 26px;
-          object-fit: contain;
-          filter: drop-shadow(0 10px 26px rgba(0, 0, 0, 0.25));
+        .brandMark :global(i) {
+          font-size: 20px;
         }
 
         .brandName {

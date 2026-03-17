@@ -34,7 +34,10 @@ export default function Chart48hCard({ points, polyline, gasColor, peakText, has
         <div className={styles.sectionMeta}>{points?.length ? `${points.length} points (48h)` : "—"}</div>
       </div>
 
-      <div className={styles.spikeRow}>
+      <div
+        className={`${styles.spikeRow} ${hasPeak ? styles.spikeRowPeak : styles.spikeRowIdle}`}
+        style={{ ["--gasColor"]: gasColor }}
+      >
         <i className="bi bi-lightning-charge-fill" aria-hidden="true"></i>
         <span>{hasPeak ? peakText : "No spikes detected."}</span>
       </div>

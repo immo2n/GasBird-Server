@@ -12,6 +12,7 @@ import MarqueeValue from "../components/dashboard/MarqueeValue";
 import MetaTile from "../components/dashboard/MetaTile";
 
 const STORAGE_KEYS = { deviceId: "gasbird.deviceId" };
+const GAS_MAX = 3900;
 
 function clamp(n, min, max) {
   return Math.min(max, Math.max(min, n));
@@ -52,7 +53,10 @@ export default function Dashboard({ user, isAuth }) {
   const [deviceId, setDeviceId] = useState("");
   const [infoOpen, setInfoOpen] = useState(false);
   const [logoutOpen, setLogoutOpen] = useState(false);
+  const [cleanupOpen, setCleanupOpen] = useState(false);
   const [series48h, setSeries48h] = useState([]);
+  const [cleaning, setCleaning] = useState(false);
+  const [cleanupError, setCleanupError] = useState("");
 
   const loadLatestData = async (overrideDeviceId) => {
     try {
@@ -110,6 +114,30 @@ export default function Dashboard({ user, isAuth }) {
     loadLatestData();
   };
 
+  const runCleanupOldRecords = async () => {
+    if (!deviceId || cleaning) return;
+    setCleaning(true);
+    setCleanupError("");
+    try {
+      const res = await fetch("/api/dashboard/cleanup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ deviceId }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json?.success) {
+        throw new Error(json?.error || "Cleanup failed");
+      }
+      await loadLatestData(deviceId);
+      setCleanupOpen(false);
+    } catch (e) {
+      console.error(e);
+      setCleanupError("Cleanup failed. Please try again.");
+    } finally {
+      setCleaning(false);
+    }
+  };
+
   const handleLogout = async () => {
     try {
       await fetch("/api/auth/logout", { method: "POST" });
@@ -135,9 +163,11 @@ export default function Dashboard({ user, isAuth }) {
   const sensors = deviceData?.sensors || null;
 
   const gasRaw = Number(sensors?.gasLevel ?? 0);
-  const gasLevel = clamp(Number.isFinite(gasRaw) ? gasRaw : 0, 0, 4096);
+  const gasLevel = clamp(Number.isFinite(gasRaw) ? gasRaw : 0, 0, GAS_MAX);
   const gasText = String(Math.round(gasLevel)).padStart(4, "0");
-  const gasRatio = gasLevel / 4096;
+  // Thresholded severity: 0–20 stays green, above 20 trends to red.
+  const GAS_THRESHOLD = 20;
+  const gasRatio = clamp((gasLevel - GAS_THRESHOLD) / (GAS_MAX - GAS_THRESHOLD), 0, 1);
   const gasHue = Math.round(120 * (1 - gasRatio)); // 120=green → 0=red
   const gasColor = `hsl(${gasHue} 90% 55%)`;
 
@@ -169,7 +199,7 @@ export default function Dashboard({ user, isAuth }) {
     const maxT = series48h[series48h.length - 1].t;
     const spanT = Math.max(1, maxT - minT);
     const scaleX = (t) => pad + ((t - minT) / spanT) * (w - pad * 2);
-    const scaleY = (v) => pad + (1 - v / 4096) * (h - pad * 2);
+    const scaleY = (v) => pad + (1 - v / GAS_MAX) * (h - pad * 2);
 
     const maxPts = 220;
     const step = Math.max(1, Math.floor(series48h.length / maxPts));
@@ -180,7 +210,7 @@ export default function Dashboard({ user, isAuth }) {
     return pts
       .map((p) => {
         const x = scaleX(p.t);
-        const y = Math.min(h - pad - 1, Math.max(pad + 1, scaleY(clamp(p.v, 0, 4096))));
+        const y = Math.min(h - pad - 1, Math.max(pad + 1, scaleY(clamp(p.v, 0, GAS_MAX))));
         return `${x.toFixed(2)},${y.toFixed(2)}`;
       })
       .join(" ");
@@ -223,7 +253,7 @@ export default function Dashboard({ user, isAuth }) {
                   <div className={styles.metaValue}>{bluetoothOn ? "On" : "Off"}</div>
                 </MetaTile>
 
-                <MetaTile iconClass="bi bi-battery-half" title="Battery">
+                <MetaTile iconClass="bi bi-battery-full" title="Battery">
                   <div className={styles.metaValue}>{Number.isFinite(battery) ? `${battery}%` : "—"}</div>
                 </MetaTile>
 
@@ -254,9 +284,23 @@ export default function Dashboard({ user, isAuth }) {
             ariaLabel="Device information"
             onClose={() => setInfoOpen(false)}
             footer={
-              <button className={`btn btn-primary w-100 ${styles.modernPrimary}`} type="button" onClick={() => setInfoOpen(false)}>
-                Done
-              </button>
+              <div className={styles.sheetFooterRow}>
+                <button
+                  className={`btn btn-outline-light w-100 ${styles.modernSecondary}`}
+                  type="button"
+                  onClick={() => setCleanupOpen(true)}
+                  disabled={!deviceId}
+                >
+                  Clear old records
+                </button>
+                <button
+                  className={`btn btn-primary w-100 ${styles.modernPrimary}`}
+                  type="button"
+                  onClick={() => setInfoOpen(false)}
+                >
+                  Done
+                </button>
+              </div>
             }
           >
             <div className={styles.infoGrid}>
@@ -280,6 +324,51 @@ export default function Dashboard({ user, isAuth }) {
                 <div className={styles.infoKey}>Username</div>
                 <div className={styles.infoVal}>{user?.username || "—"}</div>
               </div>
+            </div>
+          </BottomSheet>
+
+          <BottomSheet
+            open={cleanupOpen}
+            title="Clear old records?"
+            ariaLabel="Clear records older than 6 months"
+            onClose={() => {
+              if (!cleaning) {
+                setCleanupOpen(false);
+                setCleanupError("");
+              }
+            }}
+          >
+            <div className={styles.confirmBody}>
+              <div className={styles.confirmIcon} aria-hidden="true">
+                <i className="bi bi-trash3"></i>
+              </div>
+              <div className={styles.confirmText}>
+                This will permanently delete records <b>older than 6 months</b> for device <b>{deviceId || "—"}</b>.
+              </div>
+              {cleanupError ? <div className={styles.sheetError}>{cleanupError}</div> : null}
+            </div>
+            <div className={styles.confirmActions}>
+              <button
+                className={`btn btn-outline-light w-100 ${styles.modernSecondary}`}
+                type="button"
+                onClick={() => {
+                  if (!cleaning) {
+                    setCleanupOpen(false);
+                    setCleanupError("");
+                  }
+                }}
+                disabled={cleaning}
+              >
+                Cancel
+              </button>
+              <button
+                className={`btn btn-primary w-100 ${styles.modernPrimary}`}
+                type="button"
+                onClick={runCleanupOldRecords}
+                disabled={!deviceId || cleaning}
+              >
+                {cleaning ? "Clearing…" : "Clear"}
+              </button>
             </div>
           </BottomSheet>
 

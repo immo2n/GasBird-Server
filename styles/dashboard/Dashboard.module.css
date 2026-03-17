@@ -1,4 +1,11 @@
 .dashRoot {
+  /* Icon sizing + consistent alignment */
+  --icon-header: 20px;
+  --icon-action: 18px;
+  --icon-tile: 16px;
+  --icon-sheet: 18px;
+  --icon-muted: rgba(255, 255, 255, 0.82);
+
   min-height: 100vh;
   width: 100%;
   padding-top: max(16px, env(safe-area-inset-top));
@@ -42,21 +49,15 @@
   border-radius: 14px;
   display: grid;
   place-items: center;
-  color: white;
-  background: linear-gradient(135deg, rgba(99, 102, 241, 0.95), rgba(34, 211, 238, 0.8));
-  box-shadow: 0 14px 40px rgba(79, 70, 229, 0.25);
+  background: #ffffff;
   border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.35);
 }
 
 .brandMark :global(i) {
-  font-size: 20px;
-}
-
-.brandLogo {
-  width: 26px;
-  height: 26px;
-  object-fit: contain;
-  filter: drop-shadow(0 10px 26px rgba(0, 0, 0, 0.25));
+  font-size: var(--icon-header);
+  line-height: 1;
+  color: var(--icon-muted);
 }
 
 .brandText {
@@ -103,6 +104,11 @@
   border: 1px solid rgba(255, 255, 255, 0.14);
   color: rgba(255, 255, 255, 0.85);
   backdrop-filter: blur(16px);
+}
+
+.iconBtn :global(i) {
+  font-size: var(--icon-action);
+  line-height: 1;
 }
 
 .iconBtn:disabled {
@@ -246,7 +252,7 @@
 }
 
 .metaIcon :global(i) {
-  font-size: 16px;
+  font-size: var(--icon-tile);
   line-height: 1;
 }
 
@@ -322,7 +328,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin-bottom: 12px;
+  margin-bottom: 14px;
 }
 
 .sectionTitle2 {
@@ -345,6 +351,7 @@
   background: rgba(10, 14, 24, 0.55);
   border: 1px solid rgba(255, 255, 255, 0.12);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  position: relative;
 }
 
 .chartSvg {
@@ -368,12 +375,13 @@
 }
 
 .chartEmpty :global(i) {
-  font-size: 20px;
+  font-size: var(--icon-action);
   opacity: 0.9;
 }
 
 .spikeRow {
-  margin-top: 10px;
+  margin-top: 0;
+  margin-bottom: 12px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -384,6 +392,17 @@
   color: rgba(255, 255, 255, 0.8);
   font-size: 13px;
   line-height: 1.25;
+}
+
+.spikeRowPeak {
+  background:
+    radial-gradient(480px 120px at 10% 40%, var(--gasColor), transparent 70%),
+    rgba(10, 14, 24, 0.55);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+.spikeRowIdle {
+  /* keep default styling */
 }
 
 .spikeRow :global(b) {
@@ -501,6 +520,12 @@
   margin-top: 8px;
 }
 
+.sheetFooterRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
 .modernPrimary {
   border-radius: 14px;
   height: 46px;
@@ -538,12 +563,22 @@
 }
 
 .confirmIcon :global(i) {
-  font-size: 18px;
+  font-size: var(--icon-sheet);
 }
 
 .confirmText {
   font-size: 13px;
   line-height: 1.35;
+}
+
+.sheetError {
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: rgba(239, 68, 68, 0.10);
+  border: 1px solid rgba(239, 68, 68, 0.20);
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 12px;
+  line-height: 1.25;
 }
 
 .confirmActions {
