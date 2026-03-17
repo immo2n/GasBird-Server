@@ -14,7 +14,11 @@ export default async function handler(req, res) {
   }
 
   try {
-    const deviceId = typeof req.body?.deviceId === 'string' ? req.body.deviceId.trim() : '';
+    const deviceId =
+      typeof req.body?.deviceId === 'string'
+        ? req.body.deviceId.trim()
+        : '';
+
     if (!deviceId) {
       return res.status(400).json({
         success: false,
@@ -29,11 +33,10 @@ export default async function handler(req, res) {
     const { count, error } = await supabase
       .from('gasbird_data')
       .delete({ count: 'exact' })
-      .eq('device_data->>deviceId', deviceId)
+      .eq('device_id', deviceId)
       .lt('received_at', cutoffIso);
 
     if (error) {
-      console.error('Cleanup error:', error);
       return res.status(500).json({
         success: false,
         error: 'Database error',
@@ -47,11 +50,9 @@ export default async function handler(req, res) {
       cutoff: cutoffIso,
     });
   } catch (e) {
-    console.error('Cleanup handler error:', e);
     return res.status(500).json({
       success: false,
       error: 'Server error',
     });
   }
 }
-

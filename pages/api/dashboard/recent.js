@@ -5,7 +5,7 @@ function clamp(n, min, max) {
   return Math.min(max, Math.max(min, n));
 }
 
-const GAS_MAX = 3900;
+const GAS_MAX = 2000;
 
 export default async function handler(req, res) {
   if (req.method !== 'GET') {
@@ -20,7 +20,11 @@ export default async function handler(req, res) {
   }
 
   try {
-    const deviceId = typeof req.query.deviceId === 'string' ? req.query.deviceId.trim() : '';
+    const deviceId =
+      typeof req.query.deviceId === 'string'
+        ? req.query.deviceId.trim()
+        : '';
+
     const hours = clamp(Number(req.query.hours ?? 48) || 48, 1, 168);
     const limit = clamp(Number(req.query.limit ?? 1500) || 1500, 50, 5000);
 
@@ -36,14 +40,13 @@ export default async function handler(req, res) {
 
     const { data, error } = await supabase
       .from('gasbird_data')
-      .select('received_at, device_data')
-      .eq('device_data->>deviceId', deviceId)
+      .select('received_at, gas_level')
+      .eq('device_id', deviceId)
       .gte('received_at', since)
       .order('received_at', { ascending: true })
       .limit(limit);
 
     if (error) {
-      console.error('Error fetching recent data:', error);
       return res.status(500).json({
         success: false,
         error: 'Database error',
@@ -52,14 +55,20 @@ export default async function handler(req, res) {
 
     const points = (data || [])
       .map((row) => {
-        const ts = row?.received_at ? new Date(row.received_at).getTime() : NaN;
+        const ts = row?.received_at
+          ? new Date(row.received_at).getTime()
+          : NaN;
+
         if (!Number.isFinite(ts)) return null;
 
-        // Always return a point. If gasLevel is missing/invalid, treat as 0 so the chart still renders.
-        const raw = row?.device_data?.sensors?.gasLevel;
-        const gasLevel = Number(raw);
-        const v = Number.isFinite(gasLevel) ? gasLevel : 0;
-        return { t: ts, v: clamp(Math.round(v), 0, GAS_MAX) };
+        const v = Number.isFinite(row?.gas_level)
+          ? row.gas_level
+          : 0;
+
+        return {
+          t: ts,
+          v: clamp(Math.round(v), 0, GAS_MAX),
+        };
       })
       .filter(Boolean);
 
@@ -69,11 +78,9 @@ export default async function handler(req, res) {
       points,
     });
   } catch (e) {
-    console.error('Error in recent:', e);
     return res.status(500).json({
       success: false,
       error: 'Server error',
     });
   }
 }
-

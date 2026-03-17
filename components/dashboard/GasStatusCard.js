@@ -21,7 +21,7 @@ export default function GasStatusCard({
       <div className={styles.gasWrap} style={{ ["--gasColor"]: gasColor }}>
         <div className={styles.gasLabel}>Current gas level</div>
         <div className={styles.gasValue}>{loading ? "—" : gasText}</div>
-        <div className={styles.gasScale}>0–3900</div>
+        <div className={styles.gasScale}>0–2000 ADC</div>
       </div>
 
       <div className={styles.metaGrid}>{metaGrid}</div>

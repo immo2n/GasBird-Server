@@ -1,11 +1,13 @@
 import styles from "../../styles/dashboard/Dashboard.module.css";
+import logo from "../../img/icon.svg"
+import Image from 'next/image';
 
 export default function DashboardHeader({ onInfo, onRefresh, refreshing, onLogout }) {
   return (
     <header className={styles.dashHeader}>
       <div className={styles.brand}>
         <div className={styles.brandMark} aria-hidden="true">
-          <i className="bi bi-fuel-pump-fill"></i>
+        <Image alt="GasBird" src={logo} height={30} width={30}/>
         </div>
         <div className={styles.brandText}>
           <div className={styles.brandName}>GasBird</div>

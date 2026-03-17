@@ -12,7 +12,7 @@ import MarqueeValue from "../components/dashboard/MarqueeValue";
 import MetaTile from "../components/dashboard/MetaTile";
 
 const STORAGE_KEYS = { deviceId: "gasbird.deviceId" };
-const GAS_MAX = 3900;
+const GAS_MAX = 2000;
 
 function clamp(n, min, max) {
   return Math.min(max, Math.max(min, n));
@@ -42,6 +42,13 @@ function formatAgo(date, now = new Date()) {
   const deltaDay = Math.floor(deltaHr / 24);
   if (deltaDay === 1) return "1 day ago";
   return `${deltaDay} days ago`;
+}
+
+export function getGasColor(gasLevel){
+  const GAS_THRESHOLD = 20;
+  const gasRatio = clamp((gasLevel - GAS_THRESHOLD) / (GAS_MAX - GAS_THRESHOLD), 0, 1);
+  const gasHue = Math.round(120 * (1 - gasRatio)); // 120=green → 0=red
+  return `hsl(${gasHue} 90% 55%)`;
 }
 
 export default function Dashboard({ user, isAuth }) {
@@ -165,11 +172,7 @@ export default function Dashboard({ user, isAuth }) {
   const gasRaw = Number(sensors?.gasLevel ?? 0);
   const gasLevel = clamp(Number.isFinite(gasRaw) ? gasRaw : 0, 0, GAS_MAX);
   const gasText = String(Math.round(gasLevel)).padStart(4, "0");
-  // Thresholded severity: 0–20 stays green, above 20 trends to red.
-  const GAS_THRESHOLD = 20;
-  const gasRatio = clamp((gasLevel - GAS_THRESHOLD) / (GAS_MAX - GAS_THRESHOLD), 0, 1);
-  const gasHue = Math.round(120 * (1 - gasRatio)); // 120=green → 0=red
-  const gasColor = `hsl(${gasHue} 90% 55%)`;
+  const gasColor = getGasColor(gasLevel);
 
   const battery = clamp(Number(sys?.batteryPercent ?? 0) || 0, 0, 100);
   const wifiConnected = Boolean(sys?.wifiConnected);
@@ -267,7 +270,6 @@ export default function Dashboard({ user, isAuth }) {
           <Chart48hCard
             points={series48h}
             polyline={chartPolyline}
-            gasColor={gasColor}
             hasPeak={Boolean(peak48h)}
             peakText={
               peak48h
@@ -276,6 +278,7 @@ export default function Dashboard({ user, isAuth }) {
                   )}`
                 : ""
             }
+            peakValue={peak48h ? peak48h.v : 0}
           />
 
           <BottomSheet

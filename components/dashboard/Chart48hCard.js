@@ -1,6 +1,7 @@
+import { getGasColor } from "../../pages";
 import styles from "../../styles/dashboard/Dashboard.module.css";
 
-export default function Chart48hCard({ points, polyline, gasColor, peakText, hasPeak }) {
+export default function Chart48hCard({ points, polyline, peakText, peakValue, hasPeak }) {
   const formatHour = (ms) => {
     const d = new Date(ms);
     try {
@@ -23,6 +24,8 @@ export default function Chart48hCard({ points, polyline, gasColor, peakText, has
     }
     return out;
   })();
+
+  const gasColor = getGasColor(peakValue);
 
   return (
     <section className={styles.glassCard}>

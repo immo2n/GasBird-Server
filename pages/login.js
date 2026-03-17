@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/router';
 import Head from 'next/head';
 import { isAuthenticated } from '../lib/auth';
+import logo from "../img/icon.svg"
+import Image from 'next/image';
 
 const STORAGE_KEYS = {
   deviceId: 'gasbird.deviceId',
@@ -121,7 +123,7 @@ export default function Login() {
         <div className="loginShell">
           <header className="loginHeader">
             <div className="brandMark" aria-hidden="true">
-              <i className="bi bi-featherbi-featherbi-fuel-pump-fill"></i>
+              <Image alt="GasBird" src={logo} height={30} width={30}/>
             </div>
             <div className="brandText">
               <div className="brandName">GasBird Dashboard</div>
@@ -480,7 +482,7 @@ export default function Login() {
 
 export async function getServerSideProps({ req, res }) {
   const isAuth = isAuthenticated(req, res);
-  
+
   if (isAuth) {
     return {
       redirect: {

@@ -13,19 +13,35 @@ export default async function handler(req, res) {
   if (req.method === 'POST') {
     try {
       const body = req.body;
-      
-      // Prepare data with timestamps and metadata
+
+      const deviceId =
+        typeof body?.deviceId === 'string'
+          ? body.deviceId.trim()
+          : '';
+
+      if (!deviceId) {
+        return res.status(400).json({
+          success: false,
+          error: 'deviceId is required',
+        });
+      }
+
+      const rawGas = body?.sensors?.gasLevel;
+      const gasLevel = Number(rawGas);
+
       const iotData = {
-        device_data: body, // Store the raw JSON data
+        device_id: deviceId,
+        gas_level: Number.isFinite(gasLevel) ? Math.round(gasLevel) : null,
+        device_data: body,
         received_at: new Date().toISOString(),
-        client_ip: req.headers['x-forwarded-for'] || 
-                  req.headers['x-real-ip'] || 
-                  req.socket.remoteAddress ||
-                  'unknown',
+        client_ip:
+          req.headers['x-forwarded-for'] ||
+          req.headers['x-real-ip'] ||
+          req.socket.remoteAddress ||
+          'unknown',
         user_agent: req.headers['user-agent'] || 'unknown',
       };
 
-      // Save to Supabase
       const { data, error } = await supabase
         .from('gasbird_data')
         .insert([iotData])
@@ -36,7 +52,7 @@ export default async function handler(req, res) {
         return res.status(500).json({
           success: false,
           error: 'Database error',
-          message: error.message
+          message: error.message,
         });
       }
 
@@ -44,13 +60,13 @@ export default async function handler(req, res) {
         success: true,
         message: 'Data saved successfully',
         id: data[0]?.id,
-        timestamp: iotData.received_at
+        timestamp: iotData.received_at,
       });
     } catch (error) {
       console.error('Error processing IoT data:', error);
       return res.status(400).json({
         success: false,
-        error: 'Invalid JSON or server error'
+        error: 'Invalid JSON or server error',
       });
     }
   }
