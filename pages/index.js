@@ -1,44 +1,81 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/router";
 import Head from "next/head";
 import { isAuthenticated, getUserFromRequest } from "../lib/auth";
-import Link from "next/link";
+import styles from "../styles/dashboard/Dashboard.module.css";
+
+import BottomSheet from "../components/dashboard/BottomSheet";
+import Chart48hCard from "../components/dashboard/Chart48hCard";
+import DashboardHeader from "../components/dashboard/DashboardHeader";
+import GasStatusCard from "../components/dashboard/GasStatusCard";
+import MarqueeValue from "../components/dashboard/MarqueeValue";
+import MetaTile from "../components/dashboard/MetaTile";
+
+const STORAGE_KEYS = { deviceId: "gasbird.deviceId" };
+
+function clamp(n, min, max) {
+  return Math.min(max, Math.max(min, n));
+}
+
+function format12h(date) {
+  try {
+    return new Intl.DateTimeFormat(undefined, {
+      hour: "numeric",
+      minute: "2-digit",
+      hour12: true,
+    }).format(date);
+  } catch {
+    return date.toLocaleTimeString();
+  }
+}
+
+function formatAgo(date, now = new Date()) {
+  const deltaMs = now - date;
+  const deltaMin = Math.floor(deltaMs / 60000);
+  if (deltaMin < 1) return "just now";
+  if (deltaMin === 1) return "1 minute ago";
+  if (deltaMin < 60) return `${deltaMin} minutes ago`;
+  const deltaHr = Math.floor(deltaMin / 60);
+  if (deltaHr === 1) return "1 hour ago";
+  if (deltaHr < 24) return `${deltaHr} hours ago`;
+  const deltaDay = Math.floor(deltaHr / 24);
+  if (deltaDay === 1) return "1 day ago";
+  return `${deltaDay} days ago`;
+}
 
 export default function Dashboard({ user, isAuth }) {
   const router = useRouter();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [totalRecords, setTotalRecords] = useState(0);
-  const [lastUpdate, setLastUpdate] = useState("Loading...");
   const [refreshing, setRefreshing] = useState(false);
+  const [deviceId, setDeviceId] = useState("");
+  const [infoOpen, setInfoOpen] = useState(false);
+  const [logoutOpen, setLogoutOpen] = useState(false);
+  const [series48h, setSeries48h] = useState([]);
 
-  useEffect(() => {
-    if (!isAuth) {
-      router.push("/login");
-      return;
-    }
-
-    loadLatestData();
-    // Auto-refresh every 30 seconds
-    const interval = setInterval(loadLatestData, 30000);
-
-    return () => clearInterval(interval);
-  }, [isAuth, router]);
-
-  const loadLatestData = async () => {
+  const loadLatestData = async (overrideDeviceId) => {
     try {
-      const response = await fetch("/api/dashboard/latest");
-      const result = await response.json();
+      const id = typeof overrideDeviceId === "string" ? overrideDeviceId : deviceId;
+      const qs = id ? `?deviceId=${encodeURIComponent(id)}` : "";
+
+      const [latestRes, recentRes] = await Promise.all([
+        fetch(`/api/dashboard/latest${qs}`),
+        fetch(`/api/dashboard/recent${qs}${qs ? "&" : "?"}hours=48`),
+      ]);
+
+      const result = await latestRes.json();
+      const recent = await recentRes.json();
 
       if (result.success) {
         setData(result.data);
         setTotalRecords(result.totalRecords);
+      }
 
-        if (result.data) {
-          setLastUpdate(new Date(result.data.received_at).toLocaleString());
-        } else {
-          setLastUpdate("No data");
-        }
+      if (recent?.success && Array.isArray(recent.points)) {
+        setSeries48h(recent.points);
+      } else {
+        setSeries48h([]);
       }
     } catch (error) {
       console.error("Error loading data:", error);
@@ -47,6 +84,26 @@ export default function Dashboard({ user, isAuth }) {
       setRefreshing(false);
     }
   };
+
+  useEffect(() => {
+    if (!isAuth) {
+      router.push("/login");
+      return;
+    }
+
+    let stored = "";
+    try {
+      stored = localStorage.getItem(STORAGE_KEYS.deviceId) || "";
+    } catch {
+      // ignore
+    }
+
+    setDeviceId(stored);
+    loadLatestData(stored);
+    const interval = setInterval(() => loadLatestData(stored), 30000);
+    return () => clearInterval(interval);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAuth, router]);
 
   const refreshData = () => {
     setRefreshing(true);
@@ -62,220 +119,199 @@ export default function Dashboard({ user, isAuth }) {
     }
   };
 
-  if (!isAuth) {
-    return <div>Redirecting...</div>;
-  }
+  const receivedAt = useMemo(() => {
+    if (!data?.received_at) return null;
+    const d = new Date(data.received_at);
+    return Number.isNaN(d.getTime()) ? null : d;
+  }, [data?.received_at]);
+
+  const online = useMemo(() => {
+    if (!receivedAt) return false;
+    return Date.now() - receivedAt.getTime() <= 5 * 60 * 1000;
+  }, [receivedAt]);
+
+  const deviceData = data?.device_data || null;
+  const sys = deviceData?.system || null;
+  const sensors = deviceData?.sensors || null;
+
+  const gasRaw = Number(sensors?.gasLevel ?? 0);
+  const gasLevel = clamp(Number.isFinite(gasRaw) ? gasRaw : 0, 0, 4096);
+  const gasText = String(Math.round(gasLevel)).padStart(4, "0");
+  const gasRatio = gasLevel / 4096;
+  const gasHue = Math.round(120 * (1 - gasRatio)); // 120=green → 0=red
+  const gasColor = `hsl(${gasHue} 90% 55%)`;
+
+  const battery = clamp(Number(sys?.batteryPercent ?? 0) || 0, 0, 100);
+  const wifiConnected = Boolean(sys?.wifiConnected);
+  const bluetoothOn = Boolean(sys?.bluetoothOn);
+  const wifiRssi = typeof sys?.wifiRssi === "number" ? sys.wifiRssi : null;
+  const wifiSsid = typeof sys?.wifiSsid === "string" ? sys.wifiSsid : "";
+  const wifiLine = `${wifiConnected ? "Connected" : "Disconnected"}${wifiConnected && wifiSsid ? ` · ${wifiSsid}` : ""}${
+    wifiConnected && typeof wifiRssi === "number" ? ` · ${wifiRssi} dBm` : ""
+  }`;
+
+  const peak48h = useMemo(() => {
+    if (!series48h?.length) return null;
+    let best = series48h[0];
+    for (const p of series48h) {
+      if (p.v > best.v) best = p;
+    }
+    if (!best || !Number.isFinite(best.v) || best.v <= 0) return null;
+    return best;
+  }, [series48h]);
+
+  const chartPolyline = useMemo(() => {
+    if (!series48h?.length) return "";
+    const w = 320;
+    const h = 120;
+    const pad = 6;
+    const minT = series48h[0].t;
+    const maxT = series48h[series48h.length - 1].t;
+    const spanT = Math.max(1, maxT - minT);
+    const scaleX = (t) => pad + ((t - minT) / spanT) * (w - pad * 2);
+    const scaleY = (v) => pad + (1 - v / 4096) * (h - pad * 2);
+
+    const maxPts = 220;
+    const step = Math.max(1, Math.floor(series48h.length / maxPts));
+    const pts = [];
+    for (let i = 0; i < series48h.length; i += step) pts.push(series48h[i]);
+    if (pts[pts.length - 1] !== series48h[series48h.length - 1]) pts.push(series48h[series48h.length - 1]);
+
+    return pts
+      .map((p) => {
+        const x = scaleX(p.t);
+        const y = Math.min(h - pad - 1, Math.max(pad + 1, scaleY(clamp(p.v, 0, 4096))));
+        return `${x.toFixed(2)},${y.toFixed(2)}`;
+      })
+      .join(" ");
+  }, [series48h]);
 
   return (
     <>
       <Head>
         <title>GasBird Server - Dashboard</title>
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <link
-          href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css"
-          rel="stylesheet"
+        <meta
+          name="viewport"
+          content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
         />
-        <link
-          href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css"
-          rel="stylesheet"
-        />
+        <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" />
+        <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css" rel="stylesheet" />
       </Head>
 
-      <div>
-        {/* Navigation */}
-        <nav className="navbar navbar-expand-lg navbar-dark bg-primary">
-          <div className="container-fluid">
-            <Link href="/" className="navbar-brand">
-              <i className="bi bi-cloud-fog2"></i>
-              GasBird Server
-            </Link>
+      <div className={styles.dashRoot}>
+        <div className={styles.dashShell}>
+          <DashboardHeader
+            onInfo={() => setInfoOpen(true)}
+            onRefresh={refreshData}
+            refreshing={refreshing}
+            onLogout={() => setLogoutOpen(true)}
+          />
 
-            <div className="navbar-nav ms-auto">
-              <span className="navbar-text me-3">
-                <i className="bi bi-person-circle"></i>
-                Welcome, {user?.username || "User"}
-              </span>
-              <button className="btn btn-outline-light" onClick={handleLogout}>
-                <i className="bi bi-box-arrow-right"></i>
-                Logout
+          <GasStatusCard
+            online={online}
+            lastSeenText={receivedAt ? formatAgo(receivedAt) : "—"}
+            gasText={gasText}
+            gasColor={gasColor}
+            loading={loading}
+            metaGrid={
+              <>
+                <MetaTile iconClass={`bi ${wifiConnected ? "bi-wifi" : "bi-wifi-off"}`} title="Wi‑Fi">
+                  <MarqueeValue text={wifiLine} />
+                </MetaTile>
+
+                <MetaTile iconClass="bi bi-bluetooth" title="Bluetooth">
+                  <div className={styles.metaValue}>{bluetoothOn ? "On" : "Off"}</div>
+                </MetaTile>
+
+                <MetaTile iconClass="bi bi-battery-half" title="Battery">
+                  <div className={styles.metaValue}>{Number.isFinite(battery) ? `${battery}%` : "—"}</div>
+                </MetaTile>
+
+                <MetaTile iconClass="bi bi-clock-history" title="Timestamp">
+                  <MarqueeValue text={receivedAt ? format12h(receivedAt) : "—"} />
+                </MetaTile>
+              </>
+            }
+          />
+
+          <Chart48hCard
+            points={series48h}
+            polyline={chartPolyline}
+            gasColor={gasColor}
+            hasPeak={Boolean(peak48h)}
+            peakText={
+              peak48h
+                ? `Peak ${String(peak48h.v).padStart(4, "0")} · ${formatAgo(new Date(peak48h.t))} · ${format12h(
+                    new Date(peak48h.t)
+                  )}`
+                : ""
+            }
+          />
+
+          <BottomSheet
+            open={infoOpen}
+            title="Device details"
+            ariaLabel="Device information"
+            onClose={() => setInfoOpen(false)}
+            footer={
+              <button className={`btn btn-primary w-100 ${styles.modernPrimary}`} type="button" onClick={() => setInfoOpen(false)}>
+                Done
+              </button>
+            }
+          >
+            <div className={styles.infoGrid}>
+              <div className={styles.infoRow}>
+                <div className={styles.infoKey}>Device ID</div>
+                <div className={styles.infoVal}>{deviceId || "—"}</div>
+              </div>
+              <div className={styles.infoRow}>
+                <div className={styles.infoKey}>All‑time</div>
+                <div className={styles.infoVal}>{totalRecords.toLocaleString()}</div>
+              </div>
+              <div className={styles.infoRow}>
+                <div className={styles.infoKey}>Last 48h</div>
+                <div className={styles.infoVal}>{(series48h?.length || 0).toLocaleString()}</div>
+              </div>
+              <div className={styles.infoRow}>
+                <div className={styles.infoKey}>Client IP</div>
+                <div className={styles.infoVal}>{data?.client_ip || "—"}</div>
+              </div>
+              <div className={styles.infoRow}>
+                <div className={styles.infoKey}>Username</div>
+                <div className={styles.infoVal}>{user?.username || "—"}</div>
+              </div>
+            </div>
+          </BottomSheet>
+
+          <BottomSheet open={logoutOpen} title="Log out?" ariaLabel="Confirm logout" onClose={() => setLogoutOpen(false)}>
+            <div className={styles.confirmBody}>
+              <div className={styles.confirmIcon} aria-hidden="true">
+                <i className="bi bi-shield-lock"></i>
+              </div>
+              <div className={styles.confirmText}>You’ll be signed out of this dashboard on this device.</div>
+            </div>
+            <div className={styles.confirmActions}>
+              <button
+                className={`btn btn-outline-light w-100 ${styles.modernSecondary}`}
+                type="button"
+                onClick={() => setLogoutOpen(false)}
+              >
+                Cancel
+              </button>
+              <button
+                className={`btn btn-primary w-100 ${styles.modernPrimary}`}
+                type="button"
+                onClick={async () => {
+                  setLogoutOpen(false);
+                  await handleLogout();
+                }}
+              >
+                Log out
               </button>
             </div>
-          </div>
-        </nav>
-
-        <div className="container-fluid mt-4">
-          <div className="row">
-            {/* Status Cards */}
-            <div className="col-md-3 mb-4">
-              <div className="card border-start border-success border-4 h-100">
-                <div className="card-body">
-                  <div className="d-flex justify-content-between">
-                    <div>
-                      <h6 className="card-title text-muted">Server Status</h6>
-                      <h4 className="text-success mb-0">
-                        <i className="bi bi-check-circle-fill"></i>
-                        Online
-                      </h4>
-                    </div>
-                    <div className="align-self-center">
-                      <i
-                        className="bi bi-server text-success"
-                        style={{ fontSize: "2rem" }}
-                      ></i>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="col-md-3 mb-4">
-              <div className="card h-100">
-                <div className="card-body">
-                  <div className="d-flex justify-content-between">
-                    <div>
-                      <h6 className="card-title text-muted">Last Update</h6>
-                      <h6 className="mb-0">
-                        <i className="bi bi-clock"></i>
-                        {lastUpdate}
-                      </h6>
-                    </div>
-                    <div className="align-self-center">
-                      <i
-                        className="bi bi-clock-history text-info"
-                        style={{ fontSize: "2rem" }}
-                      ></i>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="col-md-3 mb-4">
-              <div className="card h-100">
-                <div className="card-body">
-                  <div className="d-flex justify-content-between">
-                    <div>
-                      <h6 className="card-title text-muted">Total Records</h6>
-                      <h4 className="mb-0">
-                        <i className="bi bi-database"></i>
-                        {totalRecords.toLocaleString()}
-                      </h4>
-                    </div>
-                    <div className="align-self-center">
-                      <i
-                        className="bi bi-bar-chart text-primary"
-                        style={{ fontSize: "2rem" }}
-                      ></i>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="col-md-3 mb-4">
-              <div className="card h-100">
-                <div className="card-body text-center">
-                  <button
-                    className="btn btn-outline-primary"
-                    onClick={refreshData}
-                    disabled={refreshing}
-                  >
-                    <i
-                      className={`bi bi-arrow-clockwise ${refreshing ? "spin" : ""}`}
-                    ></i>
-                    {refreshing ? "Refreshing..." : "Refresh Data"}
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Latest Data */}
-          <div className="row">
-            <div className="col-12">
-              <div className="card">
-                <div className="card-header">
-                  <h5 className="mb-0">
-                    <i className="bi bi-activity"></i>
-                    Latest Received Data
-                  </h5>
-                </div>
-                <div className="card-body">
-                  {loading ? (
-                    <div className="text-center py-5">
-                      <div
-                        className="spinner-border text-primary"
-                        role="status"
-                      >
-                        <span className="visually-hidden">Loading...</span>
-                      </div>
-                      <p className="mt-2">Loading latest data...</p>
-                    </div>
-                  ) : !data ? (
-                    <div className="text-center py-5">
-                      <i
-                        className="bi bi-inbox text-muted"
-                        style={{ fontSize: "3rem" }}
-                      ></i>
-                      <h5 className="text-muted mt-3">No Data Received Yet</h5>
-                      <p className="text-muted">
-                        Waiting for IoT devices to send data...
-                      </p>
-                    </div>
-                  ) : (
-                    <div>
-                      <div className="row mb-3">
-                        <div className="col-md-6">
-                          <small className="text-muted">
-                            <i className="bi bi-calendar"></i>
-                            Received:{" "}
-                            {new Date(data.received_at).toLocaleString()}
-                          </small>
-                        </div>
-                        <div className="col-md-6 text-end">
-                          <small className="text-muted">
-                            <i className="bi bi-geo-alt"></i>
-                            IP: {data.client_ip}
-                          </small>
-                        </div>
-                      </div>
-
-                      <div
-                        className="bg-light p-3 rounded"
-                        style={{
-                          fontFamily: "monospace",
-                          fontSize: "0.9em",
-                          maxHeight: "400px",
-                          overflowY: "auto",
-                        }}
-                      >
-                        <pre className="mb-0">
-                          {JSON.stringify(data.device_data, null, 2)}
-                        </pre>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
+          </BottomSheet>
         </div>
       </div>
-
-      <style jsx>{`
-        .spin {
-          animation: spin 1s linear infinite;
-        }
-
-        @keyframes spin {
-          0% {
-            transform: rotate(0deg);
-          }
-          100% {
-            transform: rotate(360deg);
-          }
-        }
-      `}</style>
     </>
   );
 }
@@ -301,3 +337,4 @@ export async function getServerSideProps({ req, res }) {
     },
   };
 }
+

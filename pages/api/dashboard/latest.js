@@ -12,12 +12,21 @@ export default async function handler(req, res) {
     }
 
     try {
+      const deviceId = typeof req.query.deviceId === 'string' ? req.query.deviceId.trim() : '';
+
       // Get the latest record
-      const { data: latestData, error: latestError } = await supabase
+      let latestQuery = supabase
         .from('gasbird_data')
         .select('*')
         .order('received_at', { ascending: false })
         .limit(1);
+
+      if (deviceId) {
+        // device_data is JSONB; PostgREST supports ->> filters in column name
+        latestQuery = latestQuery.eq('device_data->>deviceId', deviceId);
+      }
+
+      const { data: latestData, error: latestError } = await latestQuery;
 
       if (latestError) {
         console.error('Error fetching latest data:', latestError);
@@ -28,9 +37,15 @@ export default async function handler(req, res) {
       }
 
       // Get total count
-      const { count, error: countError } = await supabase
+      let countQuery = supabase
         .from('gasbird_data')
         .select('*', { count: 'exact', head: true });
+
+      if (deviceId) {
+        countQuery = countQuery.eq('device_data->>deviceId', deviceId);
+      }
+
+      const { count, error: countError } = await countQuery;
 
       if (countError) {
         console.error('Error fetching count:', countError);
@@ -39,7 +54,8 @@ export default async function handler(req, res) {
       const response = {
         success: true,
         data: latestData && latestData.length > 0 ? latestData[0] : null,
-        totalRecords: count || 0
+        totalRecords: count || 0,
+        deviceId: deviceId || null
       };
 
       return res.status(200).json(response);
