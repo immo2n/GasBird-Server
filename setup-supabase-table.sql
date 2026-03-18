@@ -1,22 +1,31 @@
--- Create table for storing IoT device data
-CREATE TABLE gasbird_data (
-    id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
-    device_data JSONB NOT NULL, -- Raw JSON data from IoT device
-    received_at TIMESTAMP WITH TIME ZONE NOT NULL, -- When server received the data
-    client_ip TEXT, -- IP address of the device
-    user_agent TEXT, -- User agent of the device
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+-- bird_settings table
+-- One row per device (bird_id = device_id from gasbird_data)
+
+create table if not exists bird_settings (
+  id          uuid        default gen_random_uuid() primary key,
+  bird_id     text        not null unique,
+  ntfy_name   text        default null,
+  ntfy_mode   text        default null
+                          check (
+                            ntfy_mode is null
+                            or (length(ntfy_mode) = 11 and ntfy_mode ~ '^GB-[A-Z0-9]{8}$')
+                          ),
+  created_at  timestamptz default now(),
+  updated_at  timestamptz default now()
 );
 
--- Add an index on received_at for faster queries by time
-CREATE INDEX idx_gasbird_data_received_at ON gasbird_data (received_at);
+-- RLS: your API uses the anon key but handles auth itself via JWT cookies,
+-- so grant the anon role full access (the real gate is your Next.js middleware).
+alter table bird_settings enable row level security;
 
--- Add an index on device_data for faster JSON queries (optional)
-CREATE INDEX idx_gasbird_data_device_data ON gasbird_data USING GIN (device_data);
+create policy "anon can read bird_settings"
+  on bird_settings for select
+  to anon using (true);
 
--- Enable RLS (Row Level Security) if needed
-ALTER TABLE gasbird_data ENABLE ROW LEVEL SECURITY;
+create policy "anon can insert bird_settings"
+  on bird_settings for insert
+  to anon with check (true);
 
--- Example policy to allow all operations (adjust based on your security needs)
-CREATE POLICY "Allow all operations on gasbird_data" ON gasbird_data
-    FOR ALL USING (true);
+create policy "anon can update bird_settings"
+  on bird_settings for update
+  to anon using (true) with check (true);

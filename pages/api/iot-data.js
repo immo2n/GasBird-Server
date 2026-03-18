@@ -1,5 +1,25 @@
 import { supabase } from '../../lib/supabase';
 
+function getSeverity(level) {
+  if (level >= 1200) return { label: 'Immediate Action Needed', emoji: '🚨', priority: 5, tag: 'rotating_light' };
+  if (level >= 600)  return { label: 'Critical',               emoji: '🔴', priority: 4, tag: 'red_circle'      };
+  if (level >= 200)  return { label: 'Warning',                emoji: '🟠', priority: 3, tag: 'orange_circle'   };
+  return               { label: 'Caution',               emoji: '⚠️', priority: 2, tag: 'warning'          };
+}
+
+async function sendNtfyAlert(topic, deviceName, gasLevel) {
+  const sev = getSeverity(gasLevel);
+  await fetch(`https://ntfy.sh/${topic}`, {
+    method: 'POST',
+    headers: {
+      'Title':    `${sev.emoji} GasBird Alert — ${deviceName}`,
+      'Priority': String(sev.priority),
+      'Tags':     sev.tag,
+    },
+    body: `${sev.label}: Gas level is ${gasLevel} on device "${deviceName}".`,
+  });
+}
+
 export default async function handler(req, res) {
   // Set CORS headers
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -54,6 +74,20 @@ export default async function handler(req, res) {
           error: 'Database error',
           message: error.message,
         });
+      }
+
+      // Fire ntfy alert if gas > 20 and ntfy is enabled for this device
+      if (Number.isFinite(gasLevel) && gasLevel > 20) {
+        const { data: settings } = await supabase
+          .from('bird_settings')
+          .select('ntfy_mode, ntfy_name')
+          .eq('bird_id', deviceId)
+          .maybeSingle();
+
+        if (settings?.ntfy_mode) {
+          const deviceName = settings.ntfy_name || deviceId;
+          sendNtfyAlert(settings.ntfy_mode, deviceName, Math.round(gasLevel)).catch(console.error);
+        }
       }
 
       return res.status(200).json({

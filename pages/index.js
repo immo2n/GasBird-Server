@@ -64,6 +64,14 @@ export default function Dashboard({ user, isAuth }) {
   const [series48h, setSeries48h] = useState([]);
   const [cleaning, setCleaning] = useState(false);
   const [cleanupError, setCleanupError] = useState("");
+  const [ntfyMode, setNtfyMode] = useState(null);
+  const [ntfyName, setNtfyName] = useState(null);
+  const [ntfyLoading, setNtfyLoading] = useState(false);
+  const [ntfyQrOpen, setNtfyQrOpen] = useState(false);
+  const [ntfyCopied, setNtfyCopied] = useState(false);
+  const [ntfyExpanded, setNtfyExpanded] = useState(false);
+  const [ntfyNameEditing, setNtfyNameEditing] = useState(false);
+  const [ntfyNameDraft, setNtfyNameDraft] = useState("");
 
   const loadLatestData = async (overrideDeviceId) => {
     try {
@@ -111,6 +119,14 @@ export default function Dashboard({ user, isAuth }) {
 
     setDeviceId(stored);
     loadLatestData(stored);
+
+    if (stored) {
+      fetch(`/api/dashboard/ntfy-settings?deviceId=${encodeURIComponent(stored)}`)
+        .then((r) => r.json())
+        .then((j) => { if (j.success) { setNtfyMode(j.ntfy_mode); setNtfyName(j.ntfy_name); } })
+        .catch(() => {});
+    }
+
     const interval = setInterval(() => loadLatestData(stored), 30000);
     return () => clearInterval(interval);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -151,6 +167,45 @@ export default function Dashboard({ user, isAuth }) {
       router.push("/login");
     } catch (error) {
       console.error("Logout error:", error);
+    }
+  };
+
+  const handleNtfy = async (action) => {
+    if (!deviceId || ntfyLoading) return;
+    setNtfyLoading(true);
+    try {
+      const res = await fetch("/api/dashboard/ntfy-settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ deviceId, action }),
+      });
+      const json = await res.json();
+      if (json.success) {
+        setNtfyMode(json.ntfy_mode);
+        if (json.ntfy_name !== undefined) setNtfyName(json.ntfy_name);
+        if (!json.ntfy_mode) setNtfyExpanded(false);
+      }
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setNtfyLoading(false);
+    }
+  };
+
+  const handleRename = async () => {
+    if (!deviceId) return;
+    try {
+      const res = await fetch("/api/dashboard/ntfy-settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ deviceId, action: "rename", name: ntfyNameDraft.trim() || deviceId }),
+      });
+      const json = await res.json();
+      if (json.success) setNtfyName(json.ntfy_name);
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setNtfyNameEditing(false);
     }
   };
 
@@ -239,6 +294,182 @@ export default function Dashboard({ user, isAuth }) {
             refreshing={refreshing}
             onLogout={() => setLogoutOpen(true)}
           />
+
+          {/* ntfy.sh notifications card */}
+          <div className={styles.ntfyCard}>
+            {/* collapsed row — always visible */}
+            <div className={styles.ntfyRow}>
+              <div className={styles.ntfyLeft}>
+                <div className={styles.ntfyIcon}>
+                  <i className="bi bi-bell"></i>
+                </div>
+                {ntfyMode && !ntfyExpanded ? (
+                  <>
+                    <span className={styles.ntfyCodeInline}>{ntfyMode}</span>
+                    <div className={styles.ntfyStoreLinks}>
+                      <a href="https://play.google.com/store/apps/details?id=io.heckel.ntfy" target="_blank" rel="noopener noreferrer" className={styles.ntfyStoreBtn} aria-label="Get on Google Play">
+                        <i className="bi bi-google-play"></i>
+                      </a>
+                      <a href="https://apps.apple.com/us/app/ntfy/id1625396347" target="_blank" rel="noopener noreferrer" className={styles.ntfyStoreBtn} aria-label="Get on App Store">
+                        <i className="bi bi-apple"></i>
+                      </a>
+                    </div>
+                  </>
+                ) : (
+                  <div className={styles.ntfyText}>
+                    <div className={styles.ntfyTitle}>Push Notifications</div>
+                    <div className={styles.ntfySubtitle}>
+                      via ntfy.sh&nbsp;
+                      <a href="https://play.google.com/store/apps/details?id=io.heckel.ntfy" target="_blank" rel="noopener noreferrer" className={styles.ntfySubtitleLink} aria-label="Get on Google Play">
+                        <i className="bi bi-google-play"></i>
+                      </a>
+                      <a href="https://apps.apple.com/us/app/ntfy/id1625396347" target="_blank" rel="noopener noreferrer" className={styles.ntfySubtitleLink} aria-label="Get on App Store">
+                        <i className="bi bi-apple"></i>
+                      </a>
+                    </div>
+                  </div>
+                )}
+              </div>
+              <div className={styles.ntfyRowRight}>
+                {!ntfyMode ? (
+                  /* OFF: show toggle inline, no expand */
+                  <button
+                    className={`${styles.ntfyToggle} ${ntfyLoading ? styles.ntfyToggleLoading : ""}`}
+                    type="button"
+                    onClick={() => handleNtfy("enable")}
+                    disabled={ntfyLoading || !deviceId}
+                    aria-label="Enable notifications"
+                  >
+                    {ntfyLoading
+                      ? <i className={`bi bi-arrow-clockwise ${styles.ntfySpinner}`}></i>
+                      : <span className={styles.ntfyThumb} />}
+                  </button>
+                ) : (
+                  /* ON: QR + Copy when collapsed, chevron always */
+                  <>
+                    {!ntfyExpanded && (
+                      <>
+                        <button
+                          className={styles.ntfyIconBtn}
+                          type="button"
+                          onClick={() => setNtfyQrOpen(true)}
+                          aria-label="Show QR code"
+                        >
+                          <i className="bi bi-qr-code"></i>
+                        </button>
+                        <button
+                          className={styles.ntfyIconBtn}
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard.writeText(ntfyMode).then(() => {
+                              setNtfyCopied(true);
+                              setTimeout(() => setNtfyCopied(false), 2000);
+                            });
+                          }}
+                          aria-label="Copy ID"
+                        >
+                          <i className={`bi ${ntfyCopied ? "bi-check2" : "bi-clipboard"}`}></i>
+                        </button>
+                      </>
+                    )}
+                    <button
+                      className={styles.ntfyIconBtn}
+                      type="button"
+                      onClick={() => setNtfyExpanded((v) => !v)}
+                      aria-label={ntfyExpanded ? "Collapse" : "Expand"}
+                    >
+                      <i className={`bi bi-chevron-${ntfyExpanded ? "up" : "down"}`}></i>
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+
+            {/* expanded content */}
+            <div className={`${styles.ntfyBody} ${ntfyExpanded ? styles.ntfyBodyOpen : ""}`}>
+                <div className={styles.ntfyRow} style={{ marginTop: 12 }}>
+                  <span className={styles.ntfyCodeLabel}>Notifications</span>
+                  <button
+                    className={`${styles.ntfyToggle} ${ntfyMode ? styles.ntfyToggleOn : ""} ${ntfyLoading ? styles.ntfyToggleLoading : ""}`}
+                    type="button"
+                    onClick={() => handleNtfy(ntfyMode ? "disable" : "enable")}
+                    disabled={ntfyLoading || !deviceId}
+                    aria-label={ntfyMode ? "Disable notifications" : "Enable notifications"}
+                  >
+                    {ntfyLoading
+                      ? <i className={`bi bi-arrow-clockwise ${styles.ntfySpinner}`}></i>
+                      : <span className={styles.ntfyThumb} />}
+                  </button>
+                </div>
+                {ntfyMode && (
+                  <>
+                    <div className={styles.ntfyCodeWrap}>
+                      <span className={styles.ntfyCodeLabel}>Name</span>
+                      {ntfyNameEditing ? (
+                        <div className={styles.ntfyNameEditRow}>
+                          <input
+                            className={styles.ntfyNameInput}
+                            value={ntfyNameDraft}
+                            onChange={(e) => setNtfyNameDraft(e.target.value)}
+                            onKeyDown={(e) => { if (e.key === "Enter") handleRename(); if (e.key === "Escape") setNtfyNameEditing(false); }}
+                            autoFocus
+                            maxLength={40}
+                          />
+                          <button className={styles.ntfyIconBtn} type="button" onClick={handleRename} aria-label="Save">
+                            <i className="bi bi-check2"></i>
+                          </button>
+                          <button className={styles.ntfyIconBtn} type="button" onClick={() => setNtfyNameEditing(false)} aria-label="Cancel">
+                            <i className="bi bi-x"></i>
+                          </button>
+                        </div>
+                      ) : (
+                        <div className={styles.ntfyNameRow}>
+                          <span className={styles.ntfyCode} style={{ fontSize: 14, letterSpacing: 1 }}>{ntfyName || deviceId}</span>
+                          <button className={styles.ntfyIconBtn} type="button" onClick={() => { setNtfyNameDraft(ntfyName || deviceId); setNtfyNameEditing(true); }} aria-label="Edit name">
+                            <i className="bi bi-pencil"></i>
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                    <div className={styles.ntfyCodeWrap}>
+                      <span className={styles.ntfyCodeLabel}>Topic ID</span>
+                      <span className={styles.ntfyCode}>{ntfyMode}</span>
+                    </div>
+                    <div className={styles.ntfyActions}>
+                      <button
+                        className={`btn ${styles.ntfySubscribeBtn}`}
+                        type="button"
+                        onClick={() => setNtfyQrOpen(true)}
+                      >
+                        <i className="bi bi-qr-code"></i> QR Code
+                      </button>
+                      <button
+                        className={`btn ${styles.ntfyResetBtn}`}
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard.writeText(ntfyMode).then(() => {
+                            setNtfyCopied(true);
+                            setTimeout(() => setNtfyCopied(false), 2000);
+                          });
+                        }}
+                      >
+                        <i className={`bi ${ntfyCopied ? "bi-check2" : "bi-clipboard"}`}></i>
+                        {ntfyCopied ? " Copied!" : " Copy ID"}
+                      </button>
+                    </div>
+                    <button
+                      className={`btn ${styles.ntfyResetBtn} w-100 mt-2`}
+                      type="button"
+                      onClick={() => handleNtfy("reset")}
+                      disabled={ntfyLoading}
+                    >
+                      <i className={`bi bi-arrow-clockwise ${ntfyLoading ? styles.spin : ""}`}></i>
+                      {ntfyLoading ? " Resetting…" : " Reset ID"}
+                    </button>
+                  </>
+                )}
+              </div>
+          </div>
 
           <GasStatusCard
             online={online}
@@ -365,6 +596,26 @@ export default function Dashboard({ user, isAuth }) {
               >
                 {cleaning ? "Clearing…" : "Clear"}
               </button>
+            </div>
+          </BottomSheet>
+
+          <BottomSheet open={ntfyQrOpen} title="Scan to subscribe" ariaLabel="ntfy QR code" onClose={() => setNtfyQrOpen(false)}>
+            <div className={styles.qrBody}>
+              <div className={styles.qrWrap}>
+                {ntfyMode && (
+                  <img
+                    src={`https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=10&data=${encodeURIComponent(`https://ntfy.sh/${ntfyMode}`)}`}
+                    alt="ntfy QR code"
+                    width={220}
+                    height={220}
+                    className={styles.qrImg}
+                  />
+                )}
+              </div>
+              <div className={styles.qrHint}>
+                Open the <b>ntfy</b> app and scan this code, or visit{" "}
+                <span className={styles.qrUrl}>ntfy.sh/{ntfyMode}</span>
+              </div>
             </div>
           </BottomSheet>
 
