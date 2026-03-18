@@ -2,9 +2,9 @@ import { supabase } from '../../lib/supabase';
 
 function getSeverity(level) {
   if (level >= 1200) return { label: 'Immediate Action Needed', emoji: '🚨', priority: 5, tag: 'rotating_light' };
-  if (level >= 600)  return { label: 'Critical',               emoji: '🔴', priority: 4, tag: 'red_circle'      };
-  if (level >= 200)  return { label: 'Warning',                emoji: '🟠', priority: 3, tag: 'orange_circle'   };
-  return               { label: 'Caution',               emoji: '⚠️', priority: 2, tag: 'warning'          };
+  if (level >= 600)  return { label: 'Critical',               emoji: '🔴', priority: 5, tag: 'red_circle'      };
+  if (level >= 200)  return { label: 'Warning',                emoji: '🟠', priority: 5, tag: 'orange_circle'   };
+  return               { label: 'Caution',               emoji: '⚠️', priority: 5, tag: 'warning'          };
 }
 
 async function sendNtfyAlert(topic, deviceName, gasLevel) {
