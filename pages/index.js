@@ -67,7 +67,6 @@ export default function Dashboard({ user, isAuth }) {
   const [ntfyMode, setNtfyMode] = useState(null);
   const [ntfyName, setNtfyName] = useState(null);
   const [ntfyLoading, setNtfyLoading] = useState(false);
-  const [ntfyQrOpen, setNtfyQrOpen] = useState(false);
   const [ntfyCopied, setNtfyCopied] = useState(false);
   const [ntfyExpanded, setNtfyExpanded] = useState(false);
   const [ntfyNameEditing, setNtfyNameEditing] = useState(false);
@@ -304,28 +303,21 @@ export default function Dashboard({ user, isAuth }) {
                   <i className="bi bi-bell"></i>
                 </div>
                 {ntfyMode && !ntfyExpanded ? (
-                  <>
+                  <div className={styles.ntfyCollapsedStack}>
                     <span className={styles.ntfyCodeInline}>{ntfyMode}</span>
                     <div className={styles.ntfyStoreLinks}>
-                      <a href="https://play.google.com/store/apps/details?id=io.heckel.ntfy" target="_blank" rel="noopener noreferrer" className={styles.ntfyStoreBtn} aria-label="Get on Google Play">
-                        <i className="bi bi-google-play"></i>
-                      </a>
-                      <a href="https://apps.apple.com/us/app/ntfy/id1625396347" target="_blank" rel="noopener noreferrer" className={styles.ntfyStoreBtn} aria-label="Get on App Store">
-                        <i className="bi bi-apple"></i>
-                      </a>
+                      <a href="https://play.google.com/store/apps/details?id=io.heckel.ntfy" target="_blank" rel="noopener noreferrer" className={styles.ntfyStoreBtn}>Android</a>
+                      <a href="https://apps.apple.com/us/app/ntfy/id1625396347" target="_blank" rel="noopener noreferrer" className={styles.ntfyStoreBtn}>iOS</a>
                     </div>
-                  </>
+                  </div>
                 ) : (
                   <div className={styles.ntfyText}>
                     <div className={styles.ntfyTitle}>Push Notifications</div>
                     <div className={styles.ntfySubtitle}>
-                      via ntfy.sh&nbsp;
-                      <a href="https://play.google.com/store/apps/details?id=io.heckel.ntfy" target="_blank" rel="noopener noreferrer" className={styles.ntfySubtitleLink} aria-label="Get on Google Play">
-                        <i className="bi bi-google-play"></i>
-                      </a>
-                      <a href="https://apps.apple.com/us/app/ntfy/id1625396347" target="_blank" rel="noopener noreferrer" className={styles.ntfySubtitleLink} aria-label="Get on App Store">
-                        <i className="bi bi-apple"></i>
-                      </a>
+                      via ntfy.sh&nbsp;·&nbsp;
+                      <a href="https://play.google.com/store/apps/details?id=io.heckel.ntfy" target="_blank" rel="noopener noreferrer" className={styles.ntfySubtitleLink}>Android</a>
+                      &nbsp;·&nbsp;
+                      <a href="https://apps.apple.com/us/app/ntfy/id1625396347" target="_blank" rel="noopener noreferrer" className={styles.ntfySubtitleLink}>iOS</a>
                     </div>
                   </div>
                 )}
@@ -345,32 +337,22 @@ export default function Dashboard({ user, isAuth }) {
                       : <span className={styles.ntfyThumb} />}
                   </button>
                 ) : (
-                  /* ON: QR + Copy when collapsed, chevron always */
+                  /* ON: Copy when collapsed, chevron always */
                   <>
                     {!ntfyExpanded && (
-                      <>
-                        <button
-                          className={styles.ntfyIconBtn}
-                          type="button"
-                          onClick={() => setNtfyQrOpen(true)}
-                          aria-label="Show QR code"
-                        >
-                          <i className="bi bi-qr-code"></i>
-                        </button>
-                        <button
-                          className={styles.ntfyIconBtn}
-                          type="button"
-                          onClick={() => {
-                            navigator.clipboard.writeText(ntfyMode).then(() => {
-                              setNtfyCopied(true);
-                              setTimeout(() => setNtfyCopied(false), 2000);
-                            });
-                          }}
-                          aria-label="Copy ID"
-                        >
-                          <i className={`bi ${ntfyCopied ? "bi-check2" : "bi-clipboard"}`}></i>
-                        </button>
-                      </>
+                      <button
+                        className={styles.ntfyIconBtn}
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard.writeText(ntfyMode).then(() => {
+                            setNtfyCopied(true);
+                            setTimeout(() => setNtfyCopied(false), 2000);
+                          });
+                        }}
+                        aria-label="Copy ID"
+                      >
+                        <i className={`bi ${ntfyCopied ? "bi-check2" : "bi-clipboard"}`}></i>
+                      </button>
                     )}
                     <button
                       className={styles.ntfyIconBtn}
@@ -435,28 +417,19 @@ export default function Dashboard({ user, isAuth }) {
                       <span className={styles.ntfyCodeLabel}>Topic ID</span>
                       <span className={styles.ntfyCode}>{ntfyMode}</span>
                     </div>
-                    <div className={styles.ntfyActions}>
-                      <button
-                        className={`btn ${styles.ntfySubscribeBtn}`}
-                        type="button"
-                        onClick={() => setNtfyQrOpen(true)}
-                      >
-                        <i className="bi bi-qr-code"></i> QR Code
-                      </button>
-                      <button
-                        className={`btn ${styles.ntfyResetBtn}`}
-                        type="button"
-                        onClick={() => {
-                          navigator.clipboard.writeText(ntfyMode).then(() => {
-                            setNtfyCopied(true);
-                            setTimeout(() => setNtfyCopied(false), 2000);
-                          });
-                        }}
-                      >
-                        <i className={`bi ${ntfyCopied ? "bi-check2" : "bi-clipboard"}`}></i>
-                        {ntfyCopied ? " Copied!" : " Copy ID"}
-                      </button>
-                    </div>
+                    <button
+                      className={`btn ${styles.ntfyResetBtn} w-100`}
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard.writeText(ntfyMode).then(() => {
+                          setNtfyCopied(true);
+                          setTimeout(() => setNtfyCopied(false), 2000);
+                        });
+                      }}
+                    >
+                      <i className={`bi ${ntfyCopied ? "bi-check2" : "bi-clipboard"}`}></i>
+                      {ntfyCopied ? " Copied!" : " Copy ID"}
+                    </button>
                     <button
                       className={`btn ${styles.ntfyResetBtn} w-100 mt-2`}
                       type="button"
@@ -596,26 +569,6 @@ export default function Dashboard({ user, isAuth }) {
               >
                 {cleaning ? "Clearing…" : "Clear"}
               </button>
-            </div>
-          </BottomSheet>
-
-          <BottomSheet open={ntfyQrOpen} title="Scan to subscribe" ariaLabel="ntfy QR code" onClose={() => setNtfyQrOpen(false)}>
-            <div className={styles.qrBody}>
-              <div className={styles.qrWrap}>
-                {ntfyMode && (
-                  <img
-                    src={`https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=10&data=${encodeURIComponent(`https://ntfy.sh/${ntfyMode}`)}`}
-                    alt="ntfy QR code"
-                    width={220}
-                    height={220}
-                    className={styles.qrImg}
-                  />
-                )}
-              </div>
-              <div className={styles.qrHint}>
-                Open the <b>ntfy</b> app and scan this code, or visit{" "}
-                <span className={styles.qrUrl}>ntfy.sh/{ntfyMode}</span>
-              </div>
             </div>
           </BottomSheet>
 
