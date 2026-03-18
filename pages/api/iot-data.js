@@ -12,11 +12,12 @@ async function sendNtfyAlert(topic, deviceName, gasLevel) {
   await fetch(`https://ntfy.sh/${topic}`, {
     method: 'POST',
     headers: {
-      'Title':    `${sev.emoji} GasBird Alert — ${deviceName}`,
-      'Priority': String(sev.priority),
-      'Tags':     sev.tag,
+      'Title':        `GasBird Alert - ${deviceName}`,
+      'Priority':     String(sev.priority),
+      'Tags':         sev.tag,
+      'Content-Type': 'text/plain',
     },
-    body: `${sev.label}: Gas level is ${gasLevel} on device "${deviceName}".`,
+    body: `${sev.emoji} ${sev.label}\nGas level: ${gasLevel} / 2000\nDevice: ${deviceName}`,
   });
 }
 
