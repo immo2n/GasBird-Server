@@ -87,7 +87,7 @@ export default async function handler(req, res) {
 
       // Fire low battery notification (< 50%) at most once every 30 minutes
       const batteryPercent = body?.system?.batteryPercent;
-      if (typeof batteryPercent === 'number' && batteryPercent > 50 && ntfyTopic) {
+      if (typeof batteryPercent === 'number' && batteryPercent < 50 && ntfyTopic) {
         const { data: notifRecord } = await supabase
           .from('bird_notifs')
           .select('battery_last_sent')
