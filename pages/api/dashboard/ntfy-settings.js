@@ -1,5 +1,6 @@
 import { isAuthenticated } from "../../../lib/auth";
 import { supabase } from "../../../lib/supabase";
+import { sendNtfyMessage } from "../../../lib/ntfy";
 
 const CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 
@@ -55,6 +56,21 @@ export default async function handler(req, res) {
       upsertPayload.ntfy_mode = ntfy_mode;
       upsertPayload.ntfy_name = deviceId; // default name = device id on first enable
     } else if (action === "reset") {
+      const { data: existing } = await supabase
+        .from("bird_settings")
+        .select("ntfy_mode, ntfy_name")
+        .eq("bird_id", deviceId)
+        .maybeSingle();
+
+      if (existing?.ntfy_mode) {
+        sendNtfyMessage(
+          existing.ntfy_mode,
+          "GasBird - Notification ID Reset",
+          `Your notification ID has been reset.\nPlease log in to your GasBird account and subscribe to your new ID to continue receiving alerts.`,
+          { priority: 5, tags: "warning" }
+        ).catch(console.error);
+      }
+
       ntfy_mode = generateCode();
       upsertPayload.ntfy_mode = ntfy_mode;
     } else {
