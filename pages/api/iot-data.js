@@ -87,7 +87,7 @@ export default async function handler(req, res) {
 
       // Fire low battery notification (< 50%) at most once every 30 minutes
       const batteryPercent = body?.system?.batteryPercent;
-      if (typeof batteryPercent === 'number' && batteryPercent < 50 && ntfyTopic) {
+      if (typeof batteryPercent === 'number' && batteryPercent > 50 && ntfyTopic) {
         const { data: notifRecord } = await supabase
           .from('bird_notifs')
           .select('battery_last_sent')
@@ -105,10 +105,10 @@ export default async function handler(req, res) {
             { priority: 3, tags: 'battery' }
           ).catch(console.error);
 
-          supabase
+          const { error: upsertError } = await supabase
             .from('bird_notifs')
-            .upsert({ bird_id: deviceId, battery_last_sent: new Date().toISOString() }, { onConflict: 'bird_id' })
-            .then(({ error }) => { if (error) console.error('bird_notifs upsert error:', error); });
+            .upsert({ bird_id: deviceId, battery_last_sent: new Date().toISOString() }, { onConflict: 'bird_id' });
+          if (upsertError) console.error('bird_notifs upsert error:', upsertError);
         }
       }
 
