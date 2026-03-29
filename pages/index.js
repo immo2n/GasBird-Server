@@ -71,6 +71,7 @@ export default function Dashboard({ user, isAuth }) {
   const [ntfyExpanded, setNtfyExpanded] = useState(false);
   const [ntfyNameEditing, setNtfyNameEditing] = useState(false);
   const [ntfyNameDraft, setNtfyNameDraft] = useState("");
+  const [latestFirmware, setLatestFirmware] = useState(null);
 
   const loadLatestData = async (overrideDeviceId) => {
     try {
@@ -130,6 +131,14 @@ export default function Dashboard({ user, isAuth }) {
     return () => clearInterval(interval);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAuth, router]);
+
+  useEffect(() => {
+    if (!infoOpen || latestFirmware) return;
+    fetch("/fw/manifest.json")
+      .then((r) => r.json())
+      .then((j) => { if (j?.version) setLatestFirmware(j.version); })
+      .catch(() => {});
+  }, [infoOpen]);
 
   const refreshData = () => {
     setRefreshing(true);
@@ -473,6 +482,7 @@ export default function Dashboard({ user, isAuth }) {
             points={series48h}
             polyline={chartPolyline}
             hasPeak={Boolean(peak48h)}
+            historyHref="/history"
             peakText={
               peak48h
                 ? `Peak ${String(peak48h.v).padStart(4, "0")} · ${formatAgo(new Date(peak48h.t))} · ${format12h(
@@ -518,6 +528,27 @@ export default function Dashboard({ user, isAuth }) {
                 <div className={styles.infoKey}>Client IP</div>
                 <div className={styles.infoVal}>{data?.client_ip || "—"}</div>
               </div>
+              {(() => {
+                const deviceFw = data?.device_data?.system?.firmwareVersion;
+                const isUpToDate = deviceFw && latestFirmware && deviceFw === latestFirmware;
+                const isOutdated = deviceFw && latestFirmware && deviceFw !== latestFirmware;
+                return (
+                  <>
+                    <div className={styles.infoRow}>
+                      <div className={styles.infoKey}>Firmware</div>
+                      <div className={styles.infoVal}>
+                        {deviceFw
+                          ? <>
+                              {`v${deviceFw}`}
+                              {isUpToDate && <span style={{ marginLeft: "0.5rem", color: "#4caf50", fontSize: "0.75rem" }}>&#10003; up to date</span>}
+                              {isOutdated && <span style={{ marginLeft: "0.5rem", color: "#ff9800", fontSize: "0.75rem" }}>&#9650; update available (v{latestFirmware})</span>}
+                            </>
+                          : "—"}
+                      </div>
+                    </div>
+                  </>
+                );
+              })()}
               <div className={styles.infoRow}>
                 <div className={styles.infoKey}>Username</div>
                 <div className={styles.infoVal}>{user?.username || "—"}</div>

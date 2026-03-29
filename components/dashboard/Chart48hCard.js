@@ -1,7 +1,8 @@
+import Link from "next/link";
 import { getGasColor } from "../../pages";
 import styles from "../../styles/dashboard/Dashboard.module.css";
 
-export default function Chart48hCard({ points, polyline, peakText, peakValue, hasPeak }) {
+export default function Chart48hCard({ points, polyline, peakText, peakValue, hasPeak, historyHref }) {
   const formatHour = (ms) => {
     const d = new Date(ms);
     try {
@@ -34,7 +35,14 @@ export default function Chart48hCard({ points, polyline, peakText, peakValue, ha
           <i className="bi bi-graph-up"></i>
           Last 48 hours
         </div>
-        <div className={styles.sectionMeta}>{points?.length ? `${points.length} points (48h)` : "—"}</div>
+        <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+          <div className={styles.sectionMeta}>{points?.length ? `${points.length} points (48h)` : "—"}</div>
+          {historyHref && (
+            <Link href={historyHref} style={{ color: "rgba(99,102,241,0.9)", fontSize: "12px", fontWeight: 700, textDecoration: "none", whiteSpace: "nowrap", letterSpacing: "0.1px" }}>
+              View all <i className="bi bi-arrow-right" style={{ fontSize: "11px" }}></i>
+            </Link>
+          )}
+        </div>
       </div>
 
       <div
