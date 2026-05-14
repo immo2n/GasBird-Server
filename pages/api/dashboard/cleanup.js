@@ -1,5 +1,5 @@
 import { isAuthenticated } from '../../../lib/auth';
-import { supabase } from '../../../lib/supabase';
+import { query } from '../../../lib/db';
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -30,13 +30,16 @@ export default async function handler(req, res) {
     cutoff.setMonth(cutoff.getMonth() - 6);
     const cutoffIso = cutoff.toISOString();
 
-    const { count, error } = await supabase
-      .from('gasbird_data')
-      .delete({ count: 'exact' })
-      .eq('device_id', deviceId)
-      .lt('received_at', cutoffIso);
-
-    if (error) {
+    let result;
+    try {
+      result = await query(
+        `delete from gasbird_data
+          where device_id = $1
+            and received_at < $2`,
+        [deviceId, cutoffIso]
+      );
+    } catch (dbErr) {
+      console.error('Cleanup error:', dbErr);
       return res.status(500).json({
         success: false,
         error: 'Database error',
@@ -46,7 +49,7 @@ export default async function handler(req, res) {
     return res.status(200).json({
       success: true,
       deviceId,
-      deleted: count || 0,
+      deleted: result.rowCount || 0,
       cutoff: cutoffIso,
     });
   } catch (e) {

@@ -1,4 +1,4 @@
-import { supabase } from '../../lib/supabase';
+import { query } from '../../lib/db';
 import { sendNtfyMessage } from '../../lib/ntfy';
 
 function getSeverity(level) {
@@ -37,38 +37,49 @@ export default async function handler(req, res) {
       const rawGas = body?.sensors?.gasLevel;
       const gasLevel = Number(rawGas);
 
-      const iotData = {
-        device_id: deviceId,
-        gas_level: Number.isFinite(gasLevel) ? Math.round(gasLevel) : null,
-        device_data: body,
-        received_at: new Date().toISOString(),
-        client_ip:
-          req.headers['x-forwarded-for'] ||
-          req.headers['x-real-ip'] ||
-          req.socket.remoteAddress ||
-          'unknown',
-        user_agent: req.headers['user-agent'] || 'unknown',
-      };
+      const receivedAt = new Date().toISOString();
+      const clientIp =
+        req.headers['x-forwarded-for'] ||
+        req.headers['x-real-ip'] ||
+        req.socket.remoteAddress ||
+        'unknown';
+      const userAgent = req.headers['user-agent'] || 'unknown';
 
-      const { data, error } = await supabase
-        .from('gasbird_data')
-        .insert([iotData])
-        .select();
-
-      if (error) {
-        console.error('Supabase error:', error);
+      let insertResult;
+      try {
+        insertResult = await query(
+          `insert into gasbird_data
+             (device_id, gas_level, device_data, received_at, client_ip, user_agent)
+           values ($1, $2, $3, $4, $5, $6)
+           returning id, received_at`,
+          [
+            deviceId,
+            Number.isFinite(gasLevel) ? Math.round(gasLevel) : null,
+            body,
+            receivedAt,
+            clientIp,
+            userAgent,
+          ]
+        );
+      } catch (dbErr) {
+        console.error('Postgres insert error:', dbErr);
         return res.status(500).json({
           success: false,
           error: 'Database error',
-          message: error.message,
+          message: dbErr.message,
         });
       }
 
-      const { data: settings } = await supabase
-        .from('bird_settings')
-        .select('ntfy_mode, ntfy_name')
-        .eq('bird_id', deviceId)
-        .maybeSingle();
+      const inserted = insertResult.rows[0];
+
+      const settingsResult = await query(
+        `select ntfy_mode, ntfy_name
+           from bird_settings
+          where bird_id = $1
+          limit 1`,
+        [deviceId]
+      );
+      const settings = settingsResult.rows[0];
 
       const ntfyTopic = settings?.ntfy_mode;
       const deviceName = settings?.ntfy_name || deviceId;
@@ -88,13 +99,18 @@ export default async function handler(req, res) {
       // Fire low battery notification (< 50%) at most once every 30 minutes
       const batteryPercent = body?.system?.batteryPercent;
       if (typeof batteryPercent === 'number' && batteryPercent < 50 && ntfyTopic) {
-        const { data: notifRecord } = await supabase
-          .from('bird_notifs')
-          .select('battery_last_sent')
-          .eq('bird_id', deviceId)
-          .maybeSingle();
+        const notifResult = await query(
+          `select battery_last_sent
+             from bird_notifs
+            where bird_id = $1
+            limit 1`,
+          [deviceId]
+        );
+        const notifRecord = notifResult.rows[0];
 
-        const lastSent = notifRecord?.battery_last_sent ? new Date(notifRecord.battery_last_sent) : null;
+        const lastSent = notifRecord?.battery_last_sent
+          ? new Date(notifRecord.battery_last_sent)
+          : null;
         const thirtyMinAgo = new Date(Date.now() - 30 * 60 * 1000);
 
         if (!lastSent || lastSent < thirtyMinAgo) {
@@ -105,18 +121,27 @@ export default async function handler(req, res) {
             { priority: 3, tags: 'battery' }
           ).catch(console.error);
 
-          const { error: upsertError } = await supabase
-            .from('bird_notifs')
-            .upsert({ bird_id: deviceId, battery_last_sent: new Date().toISOString() }, { onConflict: 'bird_id' });
-          if (upsertError) console.error('bird_notifs upsert error:', upsertError);
+          try {
+            await query(
+              `insert into bird_notifs (bird_id, battery_last_sent, updated_at)
+               values ($1, $2, now())
+               on conflict (bird_id)
+               do update set
+                 battery_last_sent = excluded.battery_last_sent,
+                 updated_at = now()`,
+              [deviceId, new Date().toISOString()]
+            );
+          } catch (upsertErr) {
+            console.error('bird_notifs upsert error:', upsertErr);
+          }
         }
       }
 
       return res.status(200).json({
         success: true,
         message: 'Data saved successfully',
-        id: data[0]?.id,
-        timestamp: iotData.received_at,
+        id: inserted?.id,
+        timestamp: inserted?.received_at ?? receivedAt,
       });
     } catch (error) {
       console.error('Error processing IoT data:', error);

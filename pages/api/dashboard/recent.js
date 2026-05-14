@@ -1,5 +1,5 @@
 import { isAuthenticated } from '../../../lib/auth';
-import { supabase } from '../../../lib/supabase';
+import { query } from '../../../lib/db';
 
 function clamp(n, min, max) {
   return Math.min(max, Math.max(min, n));
@@ -38,22 +38,26 @@ export default async function handler(req, res) {
 
     const since = new Date(Date.now() - hours * 60 * 60 * 1000).toISOString();
 
-    const { data, error } = await supabase
-      .from('gasbird_data')
-      .select('received_at, gas_level')
-      .eq('device_id', deviceId)
-      .gte('received_at', since)
-      .order('received_at', { ascending: true })
-      .limit(limit);
-
-    if (error) {
+    let result;
+    try {
+      result = await query(
+        `select received_at, gas_level
+           from gasbird_data
+          where device_id = $1
+            and received_at >= $2
+          order by received_at asc
+          limit $3`,
+        [deviceId, since, limit]
+      );
+    } catch (dbErr) {
+      console.error('Error fetching recent data:', dbErr);
       return res.status(500).json({
         success: false,
         error: 'Database error',
       });
     }
 
-    const points = (data || [])
+    const points = result.rows
       .map((row) => {
         const ts = row?.received_at
           ? new Date(row.received_at).getTime()

@@ -1,12 +1,12 @@
 # GasBird IoT Server
 
-A Next.js application for receiving and storing IoT device data in Supabase with a beautiful dashboard.
+A Next.js application for receiving and storing IoT device data in Postgres with a beautiful dashboard.
 
 ## Features
 
 - 🚀 **Next.js Framework**: Fast, modern React-based server
 - 📡 **REST API**: Endpoint for IoT data collection
-- 💾 **Supabase Integration**: Raw JSON storage with timestamps
+- 💾 **Postgres Storage**: Raw JSON (jsonb) storage with timestamps
 - 🔍 **Health Check**: API endpoint for monitoring
 - 🌐 **CORS Enabled**: Ready for cross-origin requests
 - 📊 **Metadata Tracking**: IP, user agent, timestamps
@@ -21,7 +21,7 @@ A Next.js application for receiving and storing IoT device data in Supabase with
 
 ### 1. Environment Variables
 
-Copy `.env.example` to `.env` and fill in your Supabase credentials:
+Copy `.env.example` to `.env` and fill in your Postgres connection string:
 
 ```bash
 cp .env.example .env
@@ -29,26 +29,26 @@ cp .env.example .env
 
 Update the values:
 ```env
-SUPABASE_URL=your_supabase_project_url
-SUPABASE_ANON_KEY=your_supabase_anon_key
+DATABASE_URL=postgres://USER:PASSWORD@HOST:PORT/DBNAME
+# PGSSL=require        # set when using a managed Postgres that requires SSL
+# PG_POOL_MAX=10
 PORT=3000
 ADMIN_USERNAME=admin
 ADMIN_PASSWORD=your_secure_password
 JWT_SECRET=your_jwt_secret_key_here
 ```
 
-### 2. Supabase Table Setup
+### 2. Postgres Schema Setup
 
-Run the SQL script in your Supabase SQL editor:
+Run the SQL script against your Postgres database:
 
-```sql
--- Copy and paste the contents of setup-supabase-table.sql
-```
-
-Or use the Supabase CLI:
 ```bash
-supabase db reset
+psql "$DATABASE_URL" -f setup-postgres-tables.sql
 ```
+
+This creates the `gasbird_data`, `bird_settings`, and `bird_notifs` tables and
+enables the `pgcrypto` extension for `gen_random_uuid()`. The script uses
+`create table if not exists`, so it is safe to re-run.
 
 ### 3. Install Dependencies
 
@@ -251,10 +251,10 @@ With JSON payload containing your sensor data.
 │   └── _document.js             # Custom HTML document
 ├── lib/                         # Utilities
 │   ├── auth.js                  # Authentication utilities
-│   └── supabase.js              # Supabase client
+│   └── db.js                    # Postgres connection pool (node-postgres)
 ├── next.config.js               # Next.js configuration
 ├── vercel.json                  # Vercel deployment config
-├── setup-supabase-table.sql     # Database setup
+├── setup-postgres-tables.sql    # Database setup
 ├── test-api.js                  # API testing script
 └── .env.example                 # Environment template
 ```
@@ -279,18 +279,23 @@ With JSON payload containing your sensor data.
 
 3. **Environment Variables** (Set in Vercel dashboard):
    ```
-   SUPABASE_URL=your_supabase_project_url
-   SUPABASE_ANON_KEY=your_supabase_anon_key
+   DATABASE_URL=postgres://USER:PASSWORD@HOST:PORT/DBNAME
+   PGSSL=require
    ADMIN_USERNAME=admin
    ADMIN_PASSWORD=your_secure_password
    JWT_SECRET=your_jwt_secret_key_here
    ```
 
+   For serverless deployments (Vercel/Lambda) point `DATABASE_URL` at a
+   connection pooler (e.g. PgBouncer in transaction mode, Neon's pooled
+   endpoint, RDS Proxy) so each cold start does not exhaust connections.
+
 ### Production Checklist
 
 - ✅ Set up proper environment variables
 - ✅ Use strong passwords and JWT secrets
-- ✅ Configure Supabase Row Level Security (RLS) policies
+- ✅ Use a connection pooler in front of Postgres for serverless workloads
+- ✅ Restrict the database user to only the GasBird database
 - ✅ HTTPS automatically handled by Vercel
 - ✅ Consider rate limiting for production use
 - ✅ Monitor logs through Vercel dashboard
